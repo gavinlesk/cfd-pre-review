@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CFD Pre-Review Course</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Source+Serif+4:wght@400;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="index.html">CFD <span>Pre-Review</span></a>
+    <nav class="lesson-pills" aria-label="Lessons">
+      <a href="lesson1.html" title="Lesson 1">1</a>
+      <a href="lesson2.html" title="Lesson 2">2</a>
+      <a href="lesson3.html" title="Lesson 3">3</a>
+      <a href="lesson4.html" title="Lesson 4">4</a>
+      <a href="lesson5.html" title="Lesson 5">5</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="eyebrow">Senior Year · Spring Semester Prep</div>
+    <h1>Computational Fluid Dynamics, before the first lecture</h1>
+    <p class="lede">Five short lessons on the ideas a CFD course assumes you already understand, or teaches so fast you can miss them. Work through these first and the lectures will build on something you already know.</p>
+    <div class="meta">
+      <span><b>5</b> lessons</span>
+      <span><b>~6–8 hrs</b> total</span>
+      <span><b>Interactive</b> labs in lessons 1–5</span>
+    </div>
+  </section>
+
+  <figure aria-label="The big picture of CFD">
+    <svg viewBox="0 0 760 210" role="img" aria-labelledby="bigpic-t">
+      <title id="bigpic-t">Physics becomes equations, equations become algebra, algebra becomes a numerical answer</title>
+      <defs>
+        <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" class="f-ink3"/>
+        </marker>
+      </defs>
+      <!-- boxes -->
+      <g>
+        <rect x="10" y="40" width="160" height="110" rx="12" class="f-navy-soft s-navy" stroke-width="1.5"/>
+        <text x="90" y="72" text-anchor="middle" class="lbl-b" style="fill:var(--navy)">Physics</text>
+        <text x="90" y="96" text-anchor="middle" class="lbl-sm">Real flow around</text>
+        <text x="90" y="112" text-anchor="middle" class="lbl-sm">a wing, in a pipe…</text>
+        <text x="90" y="138" text-anchor="middle" class="lbl-sm" style="fill:var(--navy);font-weight:700">Lesson 1</text>
+      </g>
+      <g>
+        <rect x="205" y="40" width="160" height="110" rx="12" class="f-teal-soft s-teal" stroke-width="1.5"/>
+        <text x="285" y="72" text-anchor="middle" class="lbl-b" style="fill:var(--teal)">PDEs + BCs</text>
+        <text x="285" y="96" text-anchor="middle" class="lbl-sm">Navier–Stokes, with</text>
+        <text x="285" y="112" text-anchor="middle" class="lbl-sm">boundary conditions</text>
+        <text x="285" y="138" text-anchor="middle" class="lbl-sm" style="fill:var(--teal);font-weight:700">Lesson 2</text>
+      </g>
+      <g>
+        <rect x="400" y="40" width="160" height="110" rx="12" class="f-acc-soft s-acc" stroke-width="1.5"/>
+        <text x="480" y="72" text-anchor="middle" class="lbl-b" style="fill:var(--accent)">Algebra</text>
+        <text x="480" y="96" text-anchor="middle" class="lbl-sm">Discretize on a grid,</text>
+        <text x="480" y="112" text-anchor="middle" class="lbl-sm">and keep it stable</text>
+        <text x="480" y="138" text-anchor="middle" class="lbl-sm" style="fill:var(--accent);font-weight:700">Lessons 3 &amp; 4</text>
+      </g>
+      <g>
+        <rect x="595" y="40" width="155" height="110" rx="12" class="f-purple-soft s-purple" stroke-width="1.5"/>
+        <text x="672" y="72" text-anchor="middle" class="lbl-b" style="fill:var(--purple)">Solution</text>
+        <text x="672" y="96" text-anchor="middle" class="lbl-sm">Solve Ax = b, then</text>
+        <text x="672" y="112" text-anchor="middle" class="lbl-sm">check you can trust it</text>
+        <text x="672" y="138" text-anchor="middle" class="lbl-sm" style="fill:var(--purple);font-weight:700">Lesson 5</text>
+      </g>
+      <g class="s-ink3" stroke-width="2" fill="none" marker-end="url(#arr)">
+        <line x1="172" y1="95" x2="202" y2="95"/>
+        <line x1="367" y1="95" x2="397" y2="95"/>
+        <line x1="562" y1="95" x2="592" y2="95"/>
+      </g>
+      <text x="380" y="190" text-anchor="middle" class="lbl" style="fill:var(--ink-3)">Every CFD code, from a homework MATLAB script to ANSYS Fluent, follows this pipeline.</text>
+    </svg>
+    <figcaption><b>The whole course in one picture.</b> CFD turns physics into equations, equations into arithmetic a computer can do, and that arithmetic into an answer you can check.</figcaption>
+  </figure>
+
+  <h2>The five lessons</h2>
+  <p>Do them in order, because each one builds on the last. Every lesson has diagrams, highlighted key-concept boxes, a small interactive lab, and self-check questions at the end.</p>
+
+  <div class="lesson-list">
+    <a class="lesson-card" href="lesson1.html">
+      <div class="num">01</div>
+      <div>
+        <h3>The Governing Equations</h3>
+        <p>What CFD is actually solving: conservation of mass, momentum and energy, the general transport equation, and the dimensionless numbers that tell you what kind of flow you have.</p>
+        <div class="chips"><span class="chip">Navier–Stokes</span><span class="chip">Control volumes</span><span class="chip">Material derivative</span><span class="chip">Reynolds number</span></div>
+        <div class="time">≈ 75 min · Lab: Reynolds number explorer</div>
+      </div>
+    </a>
+    <a class="lesson-card" href="lesson2.html">
+      <div class="num">02</div>
+      <div>
+        <h3>PDEs, Their Personalities, and Boundary Conditions</h3>
+        <p>Why elliptic, parabolic and hyperbolic equations behave so differently, what the model equations are, and how boundary conditions turn a PDE into a problem with exactly one answer.</p>
+        <div class="chips"><span class="chip">Classification</span><span class="chip">Characteristics</span><span class="chip">Advection vs. diffusion</span><span class="chip">Dirichlet / Neumann</span></div>
+        <div class="time">≈ 75 min · Lab: advection vs. diffusion</div>
+      </div>
+    </a>
+    <a class="lesson-card" href="lesson3.html">
+      <div class="num">03</div>
+      <div>
+        <h3>Discretization: Turning Calculus into Arithmetic</h3>
+        <p>Finite differences from Taylor series, truncation error and order of accuracy, the finite-volume idea, time-stepping, and meshes.</p>
+        <div class="chips"><span class="chip">Taylor series</span><span class="chip">Order of accuracy</span><span class="chip">Finite volume</span><span class="chip">Meshes</span></div>
+        <div class="time">≈ 90 min · Lab: watch the error shrink</div>
+      </div>
+    </a>
+    <a class="lesson-card" href="lesson4.html">
+      <div class="num">04</div>
+      <div>
+        <h3>Stability, Consistency &amp; Convergence</h3>
+        <p>Why some schemes blow up, what the CFL condition means, how von Neumann analysis works, and the numerical diffusion and dispersion that quietly change your answers.</p>
+        <div class="chips"><span class="chip">CFL condition</span><span class="chip">Von Neumann</span><span class="chip">Upwinding</span><span class="chip">Explicit vs. implicit</span></div>
+        <div class="time">≈ 90 min · Lab: break a scheme on purpose</div>
+      </div>
+    </a>
+    <a class="lesson-card" href="lesson5.html">
+      <div class="num">05</div>
+      <div>
+        <h3>Solving the System &amp; the CFD Workflow</h3>
+        <p>Sparse linear systems and iterative solvers, residuals, pressure–velocity coupling (SIMPLE), turbulence modeling, and how to verify and validate a simulation.</p>
+        <div class="chips"><span class="chip">Jacobi / Gauss–Seidel</span><span class="chip">SIMPLE</span><span class="chip">RANS / LES / DNS</span><span class="chip">V&amp;V</span></div>
+        <div class="time">≈ 90 min · Lab: race two iterative solvers</div>
+      </div>
+    </a>
+  </div>
+
+  <h2>Dust off these prerequisites</h2>
+  <p>The lessons refer back to these. If any of them feel shaky, a quick review now will save you trouble later.</p>
+  <div class="cards">
+    <div class="card"><div class="tag">Calculus</div><h4>Taylor series</h4><p>Be able to write \(f(x+h)\) as a series in \(h\). It is the foundation of every finite-difference formula.</p></div>
+    <div class="card"><div class="tag">Vector calculus</div><h4>∇, ∇·, ∇², and the divergence theorem</h4><p>Gradient, divergence and Laplacian, plus how a volume integral becomes a surface integral.</p></div>
+    <div class="card"><div class="tag">Differential equations</div><h4>ODEs &amp; separation of variables</h4><p>Euler's method for ODEs is "CFD in one dimension of time."</p></div>
+    <div class="card"><div class="tag">Linear algebra</div><h4>Ax = b</h4><p>Matrix-vector products, Gaussian elimination, eigenvalues, and what "diagonally dominant" means.</p></div>
+    <div class="card"><div class="tag">Fluid mechanics</div><h4>Your MAE fluids course</h4><p>Viscosity, boundary layers, laminar vs. turbulent flow, Bernoulli and its limits.</p></div>
+    <div class="card"><div class="tag">Programming</div><h4>MATLAB or Python loops &amp; arrays</h4><p>You will write your own solvers. Be comfortable with for-loops, array indexing and plotting.</p></div>
+  </div>
+
+  <h2>A suggested study plan</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>When</th><th>Do this</th><th>Goal</th></tr></thead>
+      <tbody>
+        <tr><td>Week 1</td><td>Lessons 1 &amp; 2</td><td>Be able to read the Navier–Stokes equations term by term and say what kind of PDE you're looking at.</td></tr>
+        <tr><td>Week 2</td><td>Lesson 3</td><td>Derive a central-difference formula from a Taylor series on a blank page, from memory.</td></tr>
+        <tr><td>Week 3</td><td>Lesson 4</td><td>Explain, without equations, why the CFL condition exists.</td></tr>
+        <tr><td>Week 4</td><td>Lesson 5 + recap</td><td>Sketch the full CFD workflow and point out where errors can creep in at each step.</td></tr>
+        <tr><td>Bonus</td><td>Code it</td><td>Write a 30-line script that solves 1D advection with upwinding. That one exercise covers most of Lessons 3 and 4.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="why">
+    <div class="callout-label">How to use these lessons</div>
+    <p>Aim to understand the ideas, not to memorize formulas. Courses vary in emphasis and textbook (common choices are Anderson's <em>Computational Fluid Dynamics: The Basics with Applications</em>, Versteeg &amp; Malalasekera's <em>An Introduction to CFD: The Finite Volume Method</em>, and Ferziger &amp; Perić). Once you have your syllabus, compare it against these lessons and spend extra time wherever they overlap.</p>
+  </div>
+
+  <h2>Glossary of words you'll hear in week one</h2>
+  <div class="table-wrap">
+    <table>
+      <tbody>
+        <tr><td><b>Discretization</b></td><td>Replacing continuous derivatives with algebraic approximations on a grid.</td></tr>
+        <tr><td><b>Mesh / grid</b></td><td>The set of points or cells where the solution is stored.</td></tr>
+        <tr><td><b>Truncation error</b></td><td>The error from the terms you cut off a Taylor series.</td></tr>
+        <tr><td><b>Order of accuracy</b></td><td>How fast the error shrinks as the grid is refined: second order means halving \(\Delta x\) cuts the error by about 4×.</td></tr>
+        <tr><td><b>Stability</b></td><td>Whether small errors stay small or grow until the solution blows up.</td></tr>
+        <tr><td><b>CFL number</b></td><td>\(C = u\Delta t/\Delta x\), the number of cells information travels in one time step.</td></tr>
+        <tr><td><b>Residual</b></td><td>How far the current iterate is from satisfying the discrete equations. "Converged" means the residuals have dropped low enough.</td></tr>
+        <tr><td><b>Upwind</b></td><td>Taking information from the direction the flow is coming from.</td></tr>
+        <tr><td><b>RANS</b></td><td>Reynolds-Averaged Navier–Stokes, which solves for the mean flow and models the turbulence.</td></tr>
+        <tr><td><b>Verification vs. validation</b></td><td>"Am I solving the equations right?" vs. "Am I solving the right equations?"</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="lesson-nav">
+    <a class="next" href="lesson1.html"><small>Start here</small>Lesson 1: The Governing Equations →</a>
+  </div>
+</main>
+
+<footer>CFD Pre-Review · Five lessons to prepare for a senior-year Computational Fluid Dynamics course</footer>
+
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}]})"></script>
+</body>
+</html>

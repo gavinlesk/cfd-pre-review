@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lesson 5 · Solvers &amp; Workflow</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Source+Serif+4:wght@400;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="index.html">CFD <span>Pre-Review</span></a>
+    <nav class="lesson-pills" aria-label="Lessons">
+      <a href="lesson1.html">1</a><a href="lesson2.html">2</a><a href="lesson3.html">3</a><a href="lesson4.html">4</a><a href="lesson5.html" class="active">5</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="eyebrow">Lesson 5 of 5</div>
+    <h1>Solving the System &amp; the CFD Workflow</h1>
+    <p class="lede">Discretization leaves you with thousands or millions of coupled algebraic equations. This lesson covers how they get solved, how pressure and velocity are kept consistent, how turbulence is handled, and how to tell whether the colorful plot at the end can be trusted.</p>
+    <div class="meta"><span><b>≈ 90 min</b></span><span><b>Lab:</b> race two iterative solvers</span></div>
+  </section>
+
+  <nav class="toc">
+    <div class="toc-title">In this lesson</div>
+    <ol>
+      <li><a href="#s1">From PDE to Ax = b</a></li>
+      <li><a href="#s2">Direct vs. iterative solvers</a></li>
+      <li><a href="#s3">Residuals &amp; "convergence"</a></li>
+      <li><a href="#s4">Pressure–velocity coupling (SIMPLE)</a></li>
+      <li><a href="#s5">Turbulence modeling in one page</a></li>
+      <li><a href="#s6">The CFD workflow</a></li>
+      <li><a href="#s7">Verification &amp; validation</a></li>
+      <li><a href="#check">Check yourself</a></li>
+    </ol>
+  </nav>
+
+  <div class="why">
+    <div class="callout-label">Why this matters for CFD</div>
+    <p>This is where the course meets real engineering. The ideas here (residuals, SIMPLE, turbulence models, grid independence) are the settings you'll adjust and the plots you'll be asked to explain whenever you use commercial software, whether in class, on your capstone, or at an internship.</p>
+  </div>
+
+  <!-- 1 -->
+  <span class="section-num" id="s1">01</span>
+  <h2 style="margin-top:4px">From PDE to \(A\mathbf{x} = \mathbf{b}\)</h2>
+  <p>Take the steady 1D diffusion problem \(u'' = f\) and apply the 1, −2, 1 stencil at every interior point. Each point gives one equation linking it to its two neighbors:</p>
+  <div class="eq">$$u_{i-1} - 2u_i + u_{i+1} = \Delta x^2 f_i \qquad i = 1,\dots,N$$</div>
+  <p>Stack them up and you get a matrix with a very particular shape:</p>
+
+  <figure>
+    <svg viewBox="0 0 700 250" role="img" aria-labelledby="sp-t">
+      <title id="sp-t">Sparsity patterns: tridiagonal for 1D, banded pentadiagonal for 2D</title>
+      <g id="tri" transform="translate(40,20)"></g>
+      <g id="penta" transform="translate(400,20)"></g>
+      <text x="140" y="240" text-anchor="middle" class="lbl-b">1D: tridiagonal</text>
+      <text x="500" y="240" text-anchor="middle" class="lbl-b">2D: five diagonals</text>
+    </svg>
+    <figcaption><b>Each dot is a nonzero entry.</b> Almost everything else is zero, so the matrix is <strong>sparse</strong>. A 1-million-cell 3D mesh gives a 10⁶ × 10⁶ matrix with only about 7 nonzeros per row. Storing it as a full matrix would take 8 terabytes, so solvers have to take advantage of the sparsity.</figcaption>
+  </figure>
+
+  <!-- 2 -->
+  <span class="section-num" id="s2">02</span>
+  <h2 style="margin-top:4px">Direct vs. iterative solvers</h2>
+  <div class="two-col">
+    <div class="card"><div class="tag">Direct</div><h4>Gaussian elimination &amp; friends</h4><p>Exact (up to round-off) in a fixed number of steps. For a tridiagonal system, the <strong>Thomas algorithm (TDMA)</strong> does it in \(O(N)\). Learn it, because it's a course staple. For big 3D problems, direct solvers use too much memory.</p></div>
+    <div class="card"><div class="tag">Iterative</div><h4>Guess, improve, repeat</h4><p>Start with a guess and sweep through the grid improving it. Each sweep is cheap and uses little memory. This is what CFD codes use for large problems. The catch is that convergence can be slow.</p></div>
+  </div>
+
+  <h3>The classic iterative methods</h3>
+  <p>Solve each equation for its center value, using neighbor values from the current guess:</p>
+  <div class="cards">
+    <div class="card"><div class="tag">Jacobi</div><h4>Use only old values</h4><p>\(u_i^{(k+1)} = \tfrac12\big(u_{i-1}^{(k)} + u_{i+1}^{(k)} - \Delta x^2 f_i\big)\)<br>Simple and parallel, but slow.</p></div>
+    <div class="card"><div class="tag">Gauss–Seidel</div><h4>Use new values as soon as you have them</h4><p>\(u_i^{(k+1)} = \tfrac12\big(u_{i-1}^{(\mathbf{k+1})} + u_{i+1}^{(k)} - \Delta x^2 f_i\big)\)<br>About 2× faster than Jacobi for this problem.</p></div>
+    <div class="card"><div class="tag">SOR</div><h4>Overshoot on purpose</h4><p>Take the Gauss–Seidel change and multiply it by \(\omega \in (1,2)\). With a good \(\omega\), it can be dramatically faster.</p></div>
+  </div>
+
+  <div class="lab">
+    <div class="lab-title">Lab · Race the iterative solvers</div>
+    <div class="lab-sub">Solving \(u''=0\) with \(u(0)=0,\ u(1)=1\) on 40 interior points, starting from an initial guess of all zeros. The exact answer is a straight line. Left: the solution evolving. Right: the residual on a log scale.</div>
+    <canvas id="itCanvas" width="760" height="300"></canvas>
+    <div class="controls">
+      <label>SOR ω <input type="range" id="omega" min="1" max="1.98" step="0.01" value="1.85"><output id="omO"></output></label>
+      <button class="primary" id="go">▶ Run</button>
+      <button id="itReset">Reset</button>
+    </div>
+    <div class="readout" id="itOut">Press Run to iterate all three methods together.</div>
+  </div>
+
+  <div class="concept">
+    <div class="callout-label">Key concept · Why plain iteration is slow</div>
+    <p>Jacobi and Gauss–Seidel are good at removing <strong>short, jagged</strong> errors, because each point averages with its neighbors. They are very poor at removing <strong>long, smooth</strong> errors, because information creeps only one cell per sweep. <strong>Multigrid</strong> methods fix this by solving the smooth error on coarser grids. They're the engine inside modern CFD solvers.</p>
+  </div>
+
+  <div class="remember">
+    <div class="callout-label">Remember · When does iteration converge?</div>
+    <p>A sufficient condition is that \(A\) is <strong>diagonally dominant</strong>: each diagonal entry is at least as large as the sum of the other entries in its row (strictly larger in at least one row). Upwind discretizations keep this property, while central differencing at high cell Péclet number breaks it. That's another reason codes favor upwinding.</p>
+  </div>
+
+  <!-- 3 -->
+  <span class="section-num" id="s3">03</span>
+  <h2 style="margin-top:4px">Residuals and "convergence"</h2>
+  <p>The <strong>residual</strong> measures how badly the current guess fails the discrete equations:</p>
+  <div class="eq">$$\mathbf{r}^{(k)} = \mathbf{b} - A\mathbf{x}^{(k)}, \qquad \text{report } \|\mathbf{r}^{(k)}\| \text{ normalized by its initial value}$$</div>
+
+  <div class="pitfall">
+    <div class="callout-label">Watch out · "Converged" has two meanings</div>
+    <p><b>Iterative convergence:</b> the residuals have dropped (e.g. 3–6 orders of magnitude), so you've solved the <em>discrete</em> equations.<br>
+       <b>Grid convergence:</b> refining the mesh no longer changes the answer, so the discrete solution is close to the <em>PDE</em> solution.<br>
+       A simulation can be perfectly iteratively converged on a terrible mesh. Low residuals do not mean a correct answer. Also check that a quantity you care about (drag, pressure drop, outlet temperature) has stopped changing.</p>
+  </div>
+
+  <!-- 4 -->
+  <span class="section-num" id="s4">04</span>
+  <h2 style="margin-top:4px">Pressure–velocity coupling: SIMPLE</h2>
+  <p>Back to the problem from Lesson 1: in incompressible flow there's no equation <em>for</em> pressure. Pressure appears in momentum, and continuity constrains velocity. <strong>SIMPLE</strong> (Semi-Implicit Method for Pressure-Linked Equations, Patankar &amp; Spalding, 1972) handles this by iterating between them:</p>
+
+  <figure>
+    <svg viewBox="0 0 700 330" role="img" aria-labelledby="simple-t">
+      <title id="simple-t">SIMPLE algorithm flowchart loop</title>
+      <defs><marker id="d1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10z" class="f-ink3"/></marker></defs>
+      <g>
+        <rect x="230" y="10" width="240" height="44" rx="22" class="f-surface2 s-ink3" stroke-width="1.5"/>
+        <text x="350" y="37" text-anchor="middle" class="lbl-b">Guess pressure p*</text>
+      </g>
+      <g>
+        <rect x="200" y="80" width="300" height="50" rx="10" class="f-navy-soft s-navy" stroke-width="2"/>
+        <text x="350" y="102" text-anchor="middle" class="lbl-b" style="fill:var(--navy)">① Solve momentum → u*</text>
+        <text x="350" y="120" text-anchor="middle" class="lbl-sm">velocity using guessed pressure</text>
+      </g>
+      <g>
+        <rect x="200" y="150" width="300" height="50" rx="10" class="f-acc-soft s-acc" stroke-width="2"/>
+        <text x="350" y="172" text-anchor="middle" class="lbl-b" style="fill:var(--accent)">② Solve pressure correction p′</text>
+        <text x="350" y="190" text-anchor="middle" class="lbl-sm">derived from continuity: how wrong is ∇·u*?</text>
+      </g>
+      <g>
+        <rect x="200" y="220" width="300" height="50" rx="10" class="f-teal-soft s-teal" stroke-width="2"/>
+        <text x="350" y="242" text-anchor="middle" class="lbl-b" style="fill:var(--teal)">③ Correct: p = p* + αₚp′, u = u* + u′</text>
+        <text x="350" y="260" text-anchor="middle" class="lbl-sm">under-relax the pressure update (αₚ ≈ 0.3)</text>
+      </g>
+      <g>
+        <polygon points="350,282 440,305 350,328 260,305" class="f-purple-soft s-purple" stroke-width="2"/>
+        <text x="350" y="310" text-anchor="middle" class="lbl-b" style="fill:var(--purple)">Converged?</text>
+      </g>
+      <g class="s-ink3" stroke-width="2" fill="none" marker-end="url(#d1)">
+        <line x1="350" y1="54" x2="350" y2="78"/><line x1="350" y1="130" x2="350" y2="148"/><line x1="350" y1="200" x2="350" y2="218"/><line x1="350" y1="270" x2="350" y2="281"/>
+        <path d="M260,305 L140,305 L140,105 L198,105"/>
+        <line x1="440" y1="305" x2="560" y2="305"/>
+      </g>
+      <text x="130" y="200" text-anchor="end" class="lbl-sm">No: p* ← p</text>
+      <text x="565" y="300" class="lbl-sm" style="font-weight:700">Yes → done</text>
+      <text x="565" y="316" class="lbl-sm">(or next time step)</text>
+    </svg>
+    <figcaption><b>The SIMPLE loop.</b> Guess pressure, compute velocity, see how badly it violates mass conservation, correct pressure to fix that, and repeat. Variants (SIMPLEC, PISO, coupled solvers) are refinements of the same idea.</figcaption>
+  </figure>
+
+  <div class="cards">
+    <div class="card"><div class="tag">Under-relaxation</div><h4>Take partial steps</h4><p>\(\phi_{\text{new}} = \phi_{\text{old}} + \alpha(\phi_{\text{calc}} - \phi_{\text{old}})\) with \(\alpha &lt; 1\). This slows each update so the coupled nonlinear iteration doesn't overshoot and diverge.</p></div>
+    <div class="card"><div class="tag">Checkerboarding</div><h4>The staggered grid</h4><p>Storing \(p\) and \(\mathbf{u}\) at the same points with central differences lets a zig-zag "checkerboard" pressure field go undetected. Fixes: a <strong>staggered grid</strong> (velocities on faces) or <strong>Rhie–Chow</strong> interpolation.</p></div>
+  </div>
+
+  <!-- 5 -->
+  <span class="section-num" id="s5">05</span>
+  <h2 style="margin-top:4px">Turbulence modeling in one page</h2>
+  <p>Turbulent eddies span a huge range of sizes, from the size of the object down to tiny swirls where viscosity dissipates energy. The ratio of largest to smallest scales grows like \(\mathrm{Re}^{3/4}\) in each direction, so resolving everything in 3D takes about \(\mathrm{Re}^{9/4}\) grid points. For a car at Re ≈ 10⁶, that's roughly \(10^{13}\) points. You have to model some of it.</p>
+
+  <figure>
+    <svg viewBox="0 0 720 230" role="img" aria-labelledby="turb-t">
+      <title id="turb-t">DNS resolves all fluctuations, LES resolves large eddies, RANS solves only the mean</title>
+      <g id="dnsG" transform="translate(10,30)"></g>
+      <g id="lesG" transform="translate(250,30)"></g>
+      <g id="ransG" transform="translate(490,30)"></g>
+      <text x="120" y="20" text-anchor="middle" class="lbl-b" style="fill:var(--red)">DNS</text>
+      <text x="360" y="20" text-anchor="middle" class="lbl-b" style="fill:var(--accent)">LES</text>
+      <text x="600" y="20" text-anchor="middle" class="lbl-b" style="fill:var(--teal)">RANS</text>
+      <text x="120" y="180" text-anchor="middle" class="lbl-sm">Resolve every eddy.</text><text x="120" y="196" text-anchor="middle" class="lbl-sm">No model. Research only.</text>
+      <text x="360" y="180" text-anchor="middle" class="lbl-sm">Resolve big eddies,</text><text x="360" y="196" text-anchor="middle" class="lbl-sm">model the small ones.</text>
+      <text x="600" y="180" text-anchor="middle" class="lbl-sm">Solve the time-average,</text><text x="600" y="196" text-anchor="middle" class="lbl-sm">model ALL turbulence.</text>
+      <text x="360" y="222" text-anchor="middle" class="lbl-sm" style="fill:var(--ink-3)">← more expensive, more accurate · · · cheaper, the industry workhorse →</text>
+    </svg>
+    <figcaption><b>Velocity at one point vs. time</b>, as each approach "sees" it. Gray is the true signal and color is what is actually computed.</figcaption>
+  </figure>
+
+  <h3>The RANS idea</h3>
+  <p>Split each variable into a mean and a fluctuation, \(u = \bar{u} + u'\) (<strong>Reynolds decomposition</strong>), then time-average Navier–Stokes. Almost everything averages out cleanly except one new term, the <strong>Reynolds stress</strong> \(-\rho\,\overline{u_i'u_j'}\). That leaves more unknowns than equations, which is called the <strong>closure problem</strong>.</p>
+  <p>The usual fix (Boussinesq) is to treat turbulence as extra viscosity, an <strong>eddy viscosity</strong> \(\mu_t\), and then add transport equations to compute it:</p>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Model</th><th>Extra equations</th><th>Known for</th></tr></thead>
+      <tbody>
+        <tr><td>Spalart–Allmaras</td><td>1</td><td>Aerospace external flows, cheap and robust</td></tr>
+        <tr><td>k–ε</td><td>2</td><td>Classic and robust in free shear flows, weaker near walls and in separation</td></tr>
+        <tr><td>k–ω SST</td><td>2</td><td>Good near walls and in adverse pressure gradients. A common default.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="concept">
+    <div class="callout-label">Key concept · y⁺ and the wall</div>
+    <p>\(y^+ = y\,u_\tau/\nu\) is the distance from the wall in "viscous units." Near-wall models need the first cell at about \(y^+ \approx 1\). <strong>Wall functions</strong> let you place it at \(30 \lesssim y^+ \lesssim 300\) and use the log law instead. Check the actual \(y^+\) after a run to confirm the mesh matches the wall treatment you chose.</p>
+  </div>
+
+  <!-- 6 -->
+  <span class="section-num" id="s6">06</span>
+  <h2 style="margin-top:4px">The CFD workflow</h2>
+  <figure>
+    <svg viewBox="0 0 720 200" role="img" aria-labelledby="wf-t">
+      <title id="wf-t">CFD workflow: pre-processing, solving, post-processing, with feedback loop</title>
+      <defs><marker id="d2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10z" class="f-ink3"/></marker></defs>
+      <rect x="10" y="40" width="210" height="100" rx="12" class="f-navy-soft s-navy" stroke-width="2"/>
+      <text x="115" y="66" text-anchor="middle" class="lbl-b" style="fill:var(--navy)">1 · Pre-process</text>
+      <text x="115" y="88" text-anchor="middle" class="lbl-sm">Geometry &amp; domain size</text>
+      <text x="115" y="104" text-anchor="middle" class="lbl-sm">Mesh</text>
+      <text x="115" y="120" text-anchor="middle" class="lbl-sm">Physics models, BCs, fluid props</text>
+      <rect x="255" y="40" width="210" height="100" rx="12" class="f-acc-soft s-acc" stroke-width="2"/>
+      <text x="360" y="66" text-anchor="middle" class="lbl-b" style="fill:var(--accent)">2 · Solve</text>
+      <text x="360" y="88" text-anchor="middle" class="lbl-sm">Schemes, time step</text>
+      <text x="360" y="104" text-anchor="middle" class="lbl-sm">Iterate, monitor residuals</text>
+      <text x="360" y="120" text-anchor="middle" class="lbl-sm">and quantities of interest</text>
+      <rect x="500" y="40" width="210" height="100" rx="12" class="f-teal-soft s-teal" stroke-width="2"/>
+      <text x="605" y="66" text-anchor="middle" class="lbl-b" style="fill:var(--teal)">3 · Post-process</text>
+      <text x="605" y="88" text-anchor="middle" class="lbl-sm">Contours, vectors, streamlines</text>
+      <text x="605" y="104" text-anchor="middle" class="lbl-sm">Forces, pressure drop</text>
+      <text x="605" y="120" text-anchor="middle" class="lbl-sm">Sanity checks!</text>
+      <g class="s-ink3" stroke-width="2" fill="none" marker-end="url(#d2)">
+        <line x1="222" y1="90" x2="252" y2="90"/><line x1="467" y1="90" x2="497" y2="90"/>
+        <path d="M605,142 L605,175 L115,175 L115,144" stroke-dasharray="6 4"/>
+      </g>
+      <text x="360" y="194" text-anchor="middle" class="lbl-sm">refine mesh, fix BCs, change model… repeat</text>
+    </svg>
+    <figcaption><b>Most of the engineering time goes into step 1</b>, and most of the mistakes start there too. A bad mesh or a wrong boundary condition can't be fixed by a better solver.</figcaption>
+  </figure>
+
+  <!-- 7 -->
+  <span class="section-num" id="s7">07</span>
+  <h2 style="margin-top:4px">Verification &amp; validation</h2>
+  <div class="two-col">
+    <div class="card"><div class="tag">Verification</div><h4>"Am I solving the equations right?"</h4><p>A math question. Is the code bug-free, and are numerical errors small? Tools: compare with exact solutions, run grid convergence studies, check the observed order of accuracy.</p></div>
+    <div class="card"><div class="tag">Validation</div><h4>"Am I solving the right equations?"</h4><p>A physics question. Does the model (turbulence model, BCs, assumptions) match reality? Tool: compare against <strong>experimental data</strong>.</p></div>
+  </div>
+
+  <h3>The grid convergence study</h3>
+  <p>Run the same case on three systematically refined meshes, for example with a refinement ratio of 2, and track one key output such as a drag coefficient:</p>
+
+  <figure>
+    <svg viewBox="0 0 640 240" role="img" aria-labelledby="gci-t">
+      <title id="gci-t">Drag coefficient approaching an asymptote as the mesh is refined</title>
+      <defs><marker id="d3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10z" class="f-ink3"/></marker></defs>
+      <line x1="70" y1="200" x2="610" y2="200" class="s-ink3" stroke-width="1.5" marker-end="url(#d3)"/>
+      <line x1="70" y1="200" x2="70" y2="20" class="s-ink3" stroke-width="1.5" marker-end="url(#d3)"/>
+      <text x="600" y="222" text-anchor="end" class="lbl-sm">number of cells →</text>
+      <text x="58" y="30" text-anchor="end" class="lbl-sm">C_D</text>
+      <line x1="70" y1="80" x2="600" y2="80" class="s-teal" stroke-width="1.5" stroke-dasharray="6 4"/>
+      <text x="598" y="72" text-anchor="end" class="lbl-sm" style="fill:var(--teal)">extrapolated "exact" (Richardson)</text>
+      <path d="M130,170 Q300,92 520,84" class="s-acc f-none" stroke-width="2"/>
+      <circle cx="130" cy="170" r="7" class="f-acc"/><circle cx="300" cy="104" r="7" class="f-acc"/><circle cx="520" cy="84" r="7" class="f-acc"/>
+      <text x="130" y="192" text-anchor="middle" class="lbl-sm">coarse</text><text x="300" y="126" text-anchor="middle" class="lbl-sm">medium</text><text x="520" y="106" text-anchor="middle" class="lbl-sm">fine</text>
+    </svg>
+    <figcaption><b>When the change between meshes becomes small, the solution is "grid independent."</b> Richardson extrapolation and the Grid Convergence Index (GCI) put a number on the remaining discretization error.</figcaption>
+  </figure>
+
+  <div class="pitfall">
+    <div class="callout-label">Watch out · Colorful fluid dynamics</div>
+    <p>CFD always produces a nice-looking contour plot, even when the answer is badly wrong. Before trusting a result, ask: Is mass conserved (inflow = outflow)? Are residuals low <em>and</em> are monitored quantities flat? Is the answer grid independent? Does it match a hand calculation or correlation? Does it agree with experiment?</p>
+  </div>
+
+  <!-- check -->
+  <section class="check" id="check">
+    <h2>Check yourself</h2>
+    <details><summary>Why do CFD codes use iterative rather than direct solvers for large 3D problems?</summary>
+      <div>Direct elimination fills in the sparse matrix, so memory and time grow far faster than N. Iterative methods only store the nonzeros and do cheap sweeps. Combined with multigrid, they scale close to O(N).</div></details>
+    <details><summary>What's the difference between Jacobi and Gauss–Seidel?</summary>
+      <div>Jacobi computes every new value using only values from the previous iteration. Gauss–Seidel uses new values immediately as they're computed within the same sweep, so it usually converges about twice as fast but is harder to parallelize.</div></details>
+    <details><summary>Residuals dropped 5 orders of magnitude. Is the answer right?</summary>
+      <div>Not necessarily. It means the <em>discrete</em> equations are solved. You still need grid convergence (verification) and comparison with experiment (validation), and monitored quantities like drag should have leveled off.</div></details>
+    <details><summary>Explain the closure problem in one sentence.</summary>
+      <div>Averaging Navier–Stokes creates a new unknown, the Reynolds stresses \(\overline{u_i'u_j'}\), with no equation for it, so it has to be modeled (e.g. with an eddy viscosity from k–ε or k–ω SST).</div></details>
+    <details><summary>Why does SIMPLE need under-relaxation?</summary>
+      <div>The pressure-correction equation makes simplifying approximations (it drops neighbor velocity-correction terms), so full corrections tend to overshoot. Under-relaxation (\(\alpha_p\approx0.3\), \(\alpha_u\approx0.7\)) takes partial steps that keep the coupled nonlinear iteration stable.</div></details>
+  </section>
+
+  <div class="takeaways">
+    <h2>Key takeaways</h2>
+    <ol>
+      <li>Discretization produces a large, <strong>sparse</strong> system \(A\mathbf{x}=\mathbf{b}\). The Thomas algorithm solves 1D (tridiagonal) systems exactly in \(O(N)\).</li>
+      <li><strong>Iterative solvers</strong> (Jacobi → Gauss–Seidel → SOR → multigrid) handle large problems, and diagonal dominance helps them converge.</li>
+      <li>Low <strong>residuals</strong> mean the discrete equations are solved, not that the answer is correct.</li>
+      <li><strong>SIMPLE</strong> couples pressure and velocity by guessing and correcting, with under-relaxation for stability.</li>
+      <li><strong>DNS / LES / RANS</strong> trade accuracy for cost. RANS needs a closure model, and \(y^+\) must match the wall treatment.</li>
+      <li><strong>Verification</strong> asks whether the equations are solved right (grid study). <strong>Validation</strong> asks whether they're the right equations (experiment).</li>
+    </ol>
+  </div>
+
+  <div class="why">
+    <div class="callout-label">You're ready</div>
+    <p>If you can explain each of the five lessons' takeaways to a classmate without notes, you know the core ideas a CFD course is built on. For extra practice before the semester, write a short script that solves the 1D heat equation with FTCS and then 1D advection with upwinding, and see how the CFL and diffusion limits behave in your own code.</p>
+  </div>
+
+  <div class="lesson-nav">
+    <a href="lesson4.html"><small>← Previous</small>Lesson 4: Stability &amp; Convergence</a>
+    <a class="next" href="index.html"><small>Finish</small>Back to course overview →</a>
+  </div>
+</main>
+
+<footer>CFD Pre-Review · Lesson 5 · Solving the System &amp; the CFD Workflow</footer>
+
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}]})"></script>
+<script>
+// ---------- static SVG builders ----------
+(function () {
+  const NS = 'http://www.w3.org/2000/svg';
+  function mk(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent.appendChild(e); return e; }
+  // tridiagonal 14x14
+  const tri = document.getElementById('tri'), n = 14, s = 14;
+  mk('rect', { x: -4, y: -4, width: n * s + 8, height: n * s + 8, rx: 4, class: 'f-none s-line', 'stroke-width': 1.5 }, tri);
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    if (Math.abs(i - j) <= 1) mk('circle', { cx: j * s + s / 2, cy: i * s + s / 2, r: 4.5, class: i === j ? 'f-acc' : 'f-navy' }, tri);
+  }
+  // 2D 4x4 grid -> 16x16 pentadiagonal
+  const pen = document.getElementById('penta'), m = 16, t = 12.25, g = 4;
+  mk('rect', { x: -4, y: -4, width: m * t + 8, height: m * t + 8, rx: 4, class: 'f-none s-line', 'stroke-width': 1.5 }, pen);
+  for (let i = 0; i < m; i++) for (let j = 0; j < m; j++) {
+    const d = j - i;
+    const nb = (d === 0) || (Math.abs(d) === g) || (d === 1 && (i % g) !== g - 1) || (d === -1 && (i % g) !== 0);
+    if (nb) mk('circle', { cx: j * t + t / 2, cy: i * t + t / 2, r: 4, class: d === 0 ? 'f-acc' : 'f-navy' }, pen);
+  }
+  // turbulence signals
+  function rnd(seed) { let x = seed; return () => (x = (x * 16807) % 2147483647) / 2147483647; }
+  const r = rnd(7), N = 220, sig = [];
+  let a1 = 0, a2 = 0;
+  for (let i = 0; i < N; i++) {
+    a1 = 0.97 * a1 + (r() - 0.5) * 0.5;  // large eddies
+    a2 = 0.3 * a2 + (r() - 0.5) * 0.9;    // small eddies
+    sig.push({ big: a1, small: a2 });
+  }
+  function signalPath(fn) { let d = ''; for (let i = 0; i < N; i++) { const x = i; const y = 70 - fn(sig[i]) * 22; d += (i ? 'L' : 'M') + x + ',' + y.toFixed(1); } return d; }
+  const full = signalPath(p => p.big + p.small * 0.5);
+  [['dnsG', 's-red', p => p.big + p.small * 0.5], ['lesG', 's-acc', p => p.big], ['ransG', 's-teal', () => 0]].forEach(([id, cls, fn]) => {
+    const g = document.getElementById(id);
+    mk('rect', { x: 0, y: 0, width: N, height: 130, rx: 6, class: 'f-surface2' }, g);
+    mk('path', { d: full, class: 's-ink3 f-none', 'stroke-width': 1, opacity: 0.55 }, g);
+    mk('path', { d: signalPath(fn), class: cls + ' f-none', 'stroke-width': 2.5 }, g);
+  });
+})();
+
+// ---------- iterative solver lab ----------
+(function () {
+  const cv = document.getElementById('itCanvas'), ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height, N = 40;
+  const om = document.getElementById('omega'), out = document.getElementById('itOut');
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  let sol, hist, iter, timer = null, running = false, done;
+  const methods = [
+    { key: 'jac', name: 'Jacobi', col: '--red' },
+    { key: 'gs', name: 'Gauss–Seidel', col: '--navy' },
+    { key: 'sor', name: 'SOR', col: '--teal' },
+  ];
+  function reset() {
+    sol = {}; hist = {}; done = {};
+    methods.forEach(m => { sol[m.key] = new Float64Array(N + 2); sol[m.key][N + 1] = 1; hist[m.key] = [residual(sol[m.key])]; done[m.key] = null; });
+    iter = 0; draw(); out.className = 'readout'; out.textContent = 'Press Run to iterate all three methods together.';
+  }
+  function residual(u) { let s = 0; for (let i = 1; i <= N; i++) { const r = u[i - 1] - 2 * u[i] + u[i + 1]; s += r * r; } return Math.sqrt(s); }
+  function sweep() {
+    const w = +om.value;
+    const u = sol.jac, v = u.slice();
+    for (let i = 1; i <= N; i++) v[i] = 0.5 * (u[i - 1] + u[i + 1]);
+    sol.jac = v;
+    const g = sol.gs; for (let i = 1; i <= N; i++) g[i] = 0.5 * (g[i - 1] + g[i + 1]);
+    const s = sol.sor; for (let i = 1; i <= N; i++) { const gsv = 0.5 * (s[i - 1] + s[i + 1]); s[i] += w * (gsv - s[i]); }
+    iter++;
+    methods.forEach(m => { const r = residual(sol[m.key]); hist[m.key].push(r); if (done[m.key] === null && r / hist[m.key][0] < 1e-6) done[m.key] = iter; });
+  }
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    ctx.font = '12px Inter, sans-serif';
+    // left: solution
+    const L = { x: 30, y: 20, w: 320, h: H - 60 };
+    ctx.strokeStyle = css('--line'); ctx.strokeRect(L.x, L.y, L.w, L.h);
+    ctx.setLineDash([4, 4]); ctx.strokeStyle = css('--ink-3'); ctx.beginPath(); ctx.moveTo(L.x, L.y + L.h); ctx.lineTo(L.x + L.w, L.y); ctx.stroke(); ctx.setLineDash([]);
+    methods.forEach(m => {
+      ctx.strokeStyle = css(m.col); ctx.lineWidth = 2.2; ctx.beginPath();
+      const u = sol[m.key];
+      for (let i = 0; i <= N + 1; i++) { const x = L.x + i / (N + 1) * L.w, y = L.y + L.h - u[i] * L.h; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+      ctx.stroke();
+    });
+    ctx.fillStyle = css('--ink-2'); ctx.fillText('solution u(x) · dashed = exact', L.x, H - 22);
+    // right: residual history
+    const R = { x: 410, y: 20, w: W - 430, h: H - 60 };
+    ctx.strokeStyle = css('--line'); ctx.lineWidth = 1; ctx.strokeRect(R.x, R.y, R.w, R.h);
+    const maxIt = Math.max(200, iter);
+    const lo = -7, hi = 0.5;
+    const Y = r => R.y + (hi - Math.log10(Math.max(r, 1e-12))) / (hi - lo) * R.h;
+    for (let k = 0; k >= -6; k -= 2) { ctx.strokeStyle = css('--line'); ctx.beginPath(); ctx.moveTo(R.x, Y(Math.pow(10, k))); ctx.lineTo(R.x + R.w, Y(Math.pow(10, k))); ctx.stroke(); ctx.fillStyle = css('--ink-3'); ctx.fillText('1e' + k, R.x - 34, Y(Math.pow(10, k)) + 4); }
+    methods.forEach((m, idx) => {
+      const h = hist[m.key], h0 = h[0];
+      ctx.strokeStyle = css(m.col); ctx.lineWidth = 2; ctx.beginPath();
+      for (let i = 0; i < h.length; i++) { const x = R.x + i / maxIt * R.w, y = Y(h[i] / h0); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+      ctx.stroke();
+      ctx.fillStyle = css(m.col); ctx.fillRect(R.x + 10, R.y + 10 + idx * 18, 14, 4);
+      ctx.fillStyle = css('--ink-2'); ctx.fillText(m.name, R.x + 30, R.y + 16 + idx * 18);
+    });
+    ctx.fillStyle = css('--ink-2'); ctx.fillText('relative residual vs. iteration (' + iter + ')', R.x, H - 22);
+  }
+  function tick() {
+    for (let k = 0; k < 10; k++) sweep();
+    draw();
+    const parts = methods.map(m => m.name + ': ' + (done[m.key] ? done[m.key] + ' its' : 'not yet (' + (hist[m.key][hist[m.key].length - 1] / hist[m.key][0]).toExponential(1) + ')'));
+    out.className = 'readout' + (done.jac ? ' good' : '');
+    out.innerHTML = '<b>Iterations to reduce residual by 10⁶:</b> ' + parts.join(' · ');
+    if (iter >= 6000 || done.jac) stop();
+  }
+  function stop() { running = false; clearInterval(timer); document.getElementById('go').textContent = '▶ Run'; }
+  document.getElementById('go').onclick = function () {
+    if (running) { stop(); return; }
+    running = true; this.textContent = '❚❚ Pause'; timer = setInterval(tick, 16);
+  };
+  document.getElementById('itReset').onclick = () => { stop(); reset(); };
+  om.addEventListener('input', () => { document.getElementById('omO').textContent = (+om.value).toFixed(2); stop(); reset(); });
+  document.getElementById('omO').textContent = (+om.value).toFixed(2);
+  reset();
+})();
+</script>
+</body>
+</html>

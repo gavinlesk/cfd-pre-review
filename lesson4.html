@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lesson 4 · Stability &amp; Convergence</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Source+Serif+4:wght@400;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="index.html">CFD <span>Pre-Review</span></a>
+    <nav class="lesson-pills" aria-label="Lessons">
+      <a href="lesson1.html">1</a><a href="lesson2.html">2</a><a href="lesson3.html">3</a><a href="lesson4.html" class="active">4</a><a href="lesson5.html">5</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="eyebrow">Lesson 4 of 5</div>
+    <h1>Stability, Consistency &amp; Convergence</h1>
+    <p class="lede">A scheme can be accurate on paper and still produce garbage, or overflow to infinity, after a few hundred time steps. This lesson covers how to tell in advance whether a scheme will behave, and the quieter errors that change your answer without any obvious sign.</p>
+    <div class="meta"><span><b>≈ 90 min</b></span><span><b>Lab:</b> break a scheme on purpose</span></div>
+  </section>
+
+  <nav class="toc">
+    <div class="toc-title">In this lesson</div>
+    <ol>
+      <li><a href="#s1">Three properties every scheme needs</a></li>
+      <li><a href="#s2">The CFL condition</a></li>
+      <li><a href="#s3">Von Neumann stability analysis</a></li>
+      <li><a href="#s4">Upwinding: respect the flow</a></li>
+      <li><a href="#s5">Numerical diffusion &amp; dispersion</a></li>
+      <li><a href="#s6">Lab: break a scheme</a></li>
+      <li><a href="#s7">Explicit vs. implicit, revisited</a></li>
+      <li><a href="#check">Check yourself</a></li>
+    </ol>
+  </nav>
+
+  <div class="why">
+    <div class="callout-label">Why this matters for CFD</div>
+    <p>"My simulation diverged" is the most common message on any CFD forum. Nearly every case traces back to the ideas in this lesson: a time step too large for the CFL limit, a central scheme on a convection-dominated flow, or a mesh too coarse for the gradients it needs to resolve.</p>
+  </div>
+
+  <!-- 1 -->
+  <span class="section-num" id="s1">01</span>
+  <h2 style="margin-top:4px">Three properties every scheme needs</h2>
+
+  <div class="cards">
+    <div class="card"><div class="tag">Consistency</div><h4>Right equation in the limit</h4><p>As \(\Delta x, \Delta t \to 0\), the truncation error goes to zero, so the discrete equations become the PDE. Check it with a Taylor series.</p></div>
+    <div class="card"><div class="tag">Stability</div><h4>Errors stay bounded</h4><p>Small errors (round-off, initial noise) don't grow without limit as you take more steps.</p></div>
+    <div class="card"><div class="tag">Convergence</div><h4>Right answer in the limit</h4><p>The numerical solution approaches the exact PDE solution as the grid is refined. This is the property you actually want.</p></div>
+  </div>
+
+  <figure>
+    <svg viewBox="0 0 640 200" role="img" aria-labelledby="lax-t">
+      <title id="lax-t">Lax equivalence theorem: consistency plus stability equals convergence</title>
+      <rect x="20" y="60" width="170" height="70" rx="12" class="f-navy-soft s-navy" stroke-width="2"/>
+      <text x="105" y="100" text-anchor="middle" class="lbl-b" style="fill:var(--navy)">Consistent</text>
+      <text x="225" y="104" text-anchor="middle" style="font-size:28px;font-weight:700;fill:var(--ink-3)">+</text>
+      <rect x="260" y="60" width="150" height="70" rx="12" class="f-teal-soft s-teal" stroke-width="2"/>
+      <text x="335" y="100" text-anchor="middle" class="lbl-b" style="fill:var(--teal)">Stable</text>
+      <text x="448" y="104" text-anchor="middle" style="font-size:28px;font-weight:700;fill:var(--ink-3)">⇔</text>
+      <rect x="485" y="60" width="140" height="70" rx="12" class="f-acc-soft s-acc" stroke-width="2"/>
+      <text x="555" y="100" text-anchor="middle" class="lbl-b" style="fill:var(--accent)">Convergent</text>
+      <text x="320" y="170" text-anchor="middle" class="lbl">Lax Equivalence Theorem (for well-posed linear problems)</text>
+    </svg>
+    <figcaption><b>This theorem is why the course spends so much time on stability.</b> Consistency is easy to check with Taylor series. Convergence is what you want but is hard to prove directly. The theorem says that if you have consistency, proving stability gives you convergence.</figcaption>
+  </figure>
+
+  <!-- 2 -->
+  <span class="section-num" id="s2">02</span>
+  <h2 style="margin-top:4px">The CFL condition</h2>
+  <p>Courant, Friedrichs and Lewy (1928) made a simple observation. In one time step, physical information travels a distance \(c\,\Delta t\). An explicit scheme only looks at neighboring cells, so in one step it can only "see" a distance \(\Delta x\). If information travels farther than the scheme can see, the scheme can't possibly get it right.</p>
+
+  <div class="eq">$$C \;=\; \frac{c\,\Delta t}{\Delta x} \;\le\; 1 \qquad \text{(Courant number, for simple explicit schemes)}$$</div>
+
+  <figure>
+    <svg viewBox="0 0 720 260" role="img" aria-labelledby="cfl-t">
+      <title id="cfl-t">CFL condition: physical characteristic must lie within numerical stencil</title>
+      <!-- left panel -->
+      <text x="175" y="22" text-anchor="middle" class="lbl-b" style="fill:var(--teal)">C ≤ 1: stable</text>
+      <g class="s-line" stroke-width="1"><line x1="40" y1="200" x2="310" y2="200"/><line x1="40" y1="90" x2="310" y2="90"/></g>
+      <text x="22" y="205" class="lbl-sm">tⁿ</text><text x="14" y="95" class="lbl-sm">tⁿ⁺¹</text>
+      <path d="M175,90 L85,200 L265,200 Z" class="f-teal-soft"/>
+      <line x1="175" y1="90" x2="85" y2="200" class="s-teal" stroke-width="1.5" stroke-dasharray="4 3"/>
+      <line x1="175" y1="90" x2="265" y2="200" class="s-teal" stroke-width="1.5" stroke-dasharray="4 3"/>
+      <line x1="175" y1="90" x2="130" y2="200" class="s-acc" stroke-width="3"/>
+      <g class="f-ink2"><circle cx="85" cy="200" r="6"/><circle cx="175" cy="200" r="6"/><circle cx="265" cy="200" r="6"/></g>
+      <circle cx="175" cy="90" r="7" class="f-navy"/>
+      <text x="85" y="222" text-anchor="middle" class="lbl-sm">i−1</text><text x="175" y="222" text-anchor="middle" class="lbl-sm">i</text><text x="265" y="222" text-anchor="middle" class="lbl-sm">i+1</text>
+      <text x="175" y="248" text-anchor="middle" class="lbl-sm">Characteristic (orange) lands <tspan font-weight="700">inside</tspan> the stencil</text>
+
+      <line x1="360" y1="20" x2="360" y2="240" class="s-line"/>
+
+      <!-- right panel -->
+      <text x="545" y="22" text-anchor="middle" class="lbl-b" style="fill:var(--red)">C &gt; 1: unstable</text>
+      <g class="s-line" stroke-width="1"><line x1="410" y1="200" x2="700" y2="200"/><line x1="410" y1="90" x2="700" y2="90"/></g>
+      <path d="M560,90 L500,200 L620,200 Z" class="f-red-soft"/>
+      <line x1="560" y1="90" x2="500" y2="200" class="s-red" stroke-width="1.5" stroke-dasharray="4 3"/>
+      <line x1="560" y1="90" x2="620" y2="200" class="s-red" stroke-width="1.5" stroke-dasharray="4 3"/>
+      <line x1="560" y1="90" x2="430" y2="200" class="s-acc" stroke-width="3"/>
+      <g class="f-ink2"><circle cx="500" cy="200" r="6"/><circle cx="560" cy="200" r="6"/><circle cx="620" cy="200" r="6"/></g>
+      <circle cx="430" cy="200" r="6" class="f-none s-acc" stroke-width="2"/>
+      <circle cx="560" cy="90" r="7" class="f-navy"/>
+      <text x="430" y="186" text-anchor="middle" class="lbl-sm" style="fill:var(--accent)">true source</text>
+      <text x="545" y="248" text-anchor="middle" class="lbl-sm">Information comes from <tspan font-weight="700">outside</tspan> what the scheme sees</text>
+    </svg>
+    <figcaption><b>Numerical domain of dependence must contain the physical one.</b> On the right, the time step is so large that the true information comes from a point the scheme never looks at. No amount of cleverness can recover it, and the solution blows up.</figcaption>
+  </figure>
+
+  <div class="analogy">
+    <div class="callout-label">Analogy</div>
+    <p>You're filming a car with a camera that snaps one photo per second, and each photo shows only one block of road. If the car travels more than one block per second, it skips frames and you can't reconstruct its path. The Courant number is "blocks the car travels per frame."</p>
+  </div>
+
+  <div class="remember">
+    <div class="callout-label">Remember the two limits</div>
+    <p><b>Convection (explicit):</b> \(C = c\Delta t/\Delta x \le 1\), so \(\Delta t \propto \Delta x\).<br>
+       <b>Diffusion (explicit FTCS):</b> \(r = \alpha\Delta t/\Delta x^2 \le \tfrac12\), so \(\Delta t \propto \Delta x^2\).<br>
+       The diffusion limit is harsh. Halve the mesh spacing and you need <strong>4× smaller</strong> time steps, which with twice as many cells means 8× the work in 1D.</p>
+  </div>
+
+  <!-- 3 -->
+  <span class="section-num" id="s3">03</span>
+  <h2 style="margin-top:4px">Von Neumann stability analysis</h2>
+  <p>The CFL condition is a <em>necessary</em> condition. To actually prove stability, the standard tool is <strong>von Neumann (Fourier) analysis</strong>. The idea: any error can be written as a sum of sine waves, so check what one time step does to a single wave.</p>
+
+  <div class="concept">
+    <div class="callout-label">Key concept · The recipe</div>
+    <p><b>1.</b> Substitute a single Fourier mode \(u_i^n = G^n e^{\,\mathrm{i}\,k\,i\Delta x}\) into the scheme. (\(\mathrm{i}=\sqrt{-1}\); \(G\) is the <strong>amplification factor</strong>.)<br>
+       <b>2.</b> Divide out common factors and solve for \(G\) as a function of \(\theta = k\Delta x\).<br>
+       <b>3.</b> Require \(|G| \le 1\) for <em>every</em> \(\theta\). If any wave grows each step, the scheme is unstable.</p>
+  </div>
+
+  <h3>Worked example: FTCS for the heat equation</h3>
+  <p>Start from the update \(u_i^{n+1} = u_i^n + r(u_{i+1}^n - 2u_i^n + u_{i-1}^n)\). Substitute the mode and divide by \(G^n e^{\mathrm{i}\,k\,i\Delta x}\):</p>
+  <div class="eq">$$G = 1 + r\left(e^{\mathrm{i}\theta} - 2 + e^{-\mathrm{i}\theta}\right) = 1 + r(2\cos\theta - 2) = 1 - 4r\sin^2\!\frac{\theta}{2}$$</div>
+  <p>The worst case is \(\sin^2 = 1\), giving \(G = 1-4r\). Requiring \(-1 \le 1 - 4r\) gives <strong>\(r \le \tfrac12\)</strong>. That's where the diffusion limit comes from.</p>
+
+  <h3>The surprise: FTCS for advection</h3>
+  <p>Apply the same steps to \(u_i^{n+1} = u_i^n - \tfrac{C}{2}(u_{i+1}^n - u_{i-1}^n)\):</p>
+  <div class="eq">$$G = 1 - \mathrm{i}\,C\sin\theta \quad\Rightarrow\quad |G|^2 = 1 + C^2\sin^2\theta \;>\; 1$$</div>
+
+  <div class="pitfall">
+    <div class="callout-label">Watch out · A classic exam question</div>
+    <p>FTCS applied to pure advection is <strong>unconditionally unstable</strong>. No time step is small enough to save it. The central difference in space looks equally in both directions, but advection only carries information from upstream. The fix is to change the spatial stencil to upwinding.</p>
+  </div>
+
+  <!-- 4 -->
+  <span class="section-num" id="s4">04</span>
+  <h2 style="margin-top:4px">Upwinding: respect the flow</h2>
+  <p>If the flow moves to the right (\(c &gt; 0\)), information comes <em>from the left</em>. So use the <strong>backward</strong> difference for \(u_x\):</p>
+  <div class="eq">$$u_i^{n+1} = u_i^n - C\,(u_i^n - u_{i-1}^n) \qquad (c&gt;0)$$</div>
+  <p>Its amplification factor is \(G = 1 - C + C e^{-\mathrm{i}\theta}\), which traces a circle in the complex plane with center \(1-C\) and radius \(C\):</p>
+
+  <figure>
+    <svg viewBox="0 0 680 250" role="img" aria-labelledby="g-t">
+      <title id="g-t">Amplification factor circle for upwind scheme inside and outside the unit circle</title>
+      <!-- left: C = 0.5 -->
+      <g transform="translate(170,125)">
+        <line x1="-150" y1="0" x2="150" y2="0" class="s-line"/><line x1="0" y1="-110" x2="0" y2="110" class="s-line"/>
+        <circle r="90" class="f-none s-ink2" stroke-width="2" stroke-dasharray="5 4"/>
+        <circle cx="45" r="45" class="f-teal-soft s-teal" stroke-width="3" fill-opacity=".6"/>
+        <text x="96" y="-6" class="lbl-sm">1</text><text x="-110" y="-6" class="lbl-sm">−1</text>
+        <text x="8" y="-96" class="lbl-sm">Im</text><text x="128" y="16" class="lbl-sm">Re</text>
+      </g>
+      <text x="170" y="245" text-anchor="middle" class="lbl-b" style="fill:var(--teal)">C = 0.5: G circle inside → stable</text>
+      <!-- right: C = 1.5 -->
+      <g transform="translate(510,125)">
+        <line x1="-150" y1="0" x2="150" y2="0" class="s-line"/><line x1="0" y1="-110" x2="0" y2="110" class="s-line"/>
+        <circle r="60" class="f-none s-ink2" stroke-width="2" stroke-dasharray="5 4"/>
+        <circle cx="-30" r="90" class="f-red-soft s-red" stroke-width="3" fill-opacity=".45"/>
+        <text x="64" y="-6" class="lbl-sm">1</text>
+        <text x="-140" y="16" class="lbl-sm" style="fill:var(--red)">−2</text>
+      </g>
+      <text x="510" y="245" text-anchor="middle" class="lbl-b" style="fill:var(--red)">C = 1.5: pokes outside → unstable</text>
+    </svg>
+    <figcaption><b>Dashed = unit circle \(|G|=1\).</b> Upwind is stable exactly when \(0 \le C \le 1\). At \(C = 1\) the circle <em>is</em> the unit circle, and upwind gives the exact answer (each value shifts one cell per step).</figcaption>
+  </figure>
+
+  <div class="concept">
+    <div class="callout-label">Key concept · Cell Péclet number</div>
+    <p>For convection–diffusion, central differencing is stable only if the <strong>cell Péclet number</strong> \(\mathrm{Pe}_{\Delta} = u\Delta x/\Gamma \le 2\). Above that, you get non-physical oscillations. At high Re, which covers most flows, this forces either a very fine mesh or some form of upwinding. Commercial codes default to "second-order upwind" or bounded high-resolution schemes for this reason.</p>
+  </div>
+
+  <!-- 5 -->
+  <span class="section-num" id="s5">05</span>
+  <h2 style="margin-top:4px">Numerical diffusion &amp; dispersion</h2>
+  <p>Stable doesn't mean right. Do a Taylor expansion of the upwind scheme and ask which PDE it <em>actually</em> solves. The result is called the <strong>modified equation</strong>:</p>
+  <div class="eq">$$u_t + c\,u_x = \underbrace{\frac{c\,\Delta x}{2}(1 - C)}_{\nu_{\text{num}}\text{: artificial viscosity!}}\,u_{xx} + \cdots$$</div>
+  <p>Upwind quietly adds a diffusion term that isn't in the physics. That term keeps the scheme stable, but it also <strong>smears sharp features</strong>.</p>
+
+  <figure>
+    <svg viewBox="0 0 700 200" role="img" aria-labelledby="dd-t">
+      <title id="dd-t">Exact square wave versus diffusive and dispersive numerical results</title>
+      <g transform="translate(0,0)">
+        <text x="115" y="20" text-anchor="middle" class="lbl-b">Exact</text>
+        <path d="M20,150 L70,150 L70,60 L160,60 L160,150 L210,150" class="s-ink f-none" stroke-width="3"/>
+      </g>
+      <g transform="translate(240,0)">
+        <text x="115" y="20" text-anchor="middle" class="lbl-b" style="fill:var(--teal)">Diffusive (1st-order upwind)</text>
+        <path d="M20,150 C50,150 60,148 75,120 C90,85 100,78 115,78 C130,78 140,85 155,120 C170,148 180,150 210,150" class="s-teal f-none" stroke-width="3"/>
+        <path d="M20,150 L70,150 L70,60 L160,60 L160,150 L210,150" class="s-ink3 f-none" stroke-width="1" stroke-dasharray="3 3"/>
+        <text x="115" y="180" text-anchor="middle" class="lbl-sm">smeared, peak lost</text>
+      </g>
+      <g transform="translate(480,0)">
+        <text x="110" y="20" text-anchor="middle" class="lbl-b" style="fill:var(--purple)">Dispersive (Lax–Wendroff)</text>
+        <path d="M20,150 L70,150 L70,60 L160,60 L160,150 L210,150" class="s-ink3 f-none" stroke-width="1" stroke-dasharray="3 3"/>
+        <path d="M20,150 L40,150 Q50,155 58,146 Q63,160 68,140 L76,62 Q82,58 90,62 L150,60 L158,48 Q162,40 165,70 L170,150 Q176,165 182,148 Q188,140 194,152 L210,150" class="s-purple f-none" stroke-width="3"/>
+        <text x="115" y="180" text-anchor="middle" class="lbl-sm">sharp, but with wiggles</text>
+      </g>
+    </svg>
+    <figcaption><b>Odd-order schemes (1st, 3rd…) tend to be diffusive. Even-order schemes (2nd…) tend to be dispersive</b>, because different wavelengths travel at slightly different speeds and spurious oscillations appear near jumps. Godunov's theorem says no linear scheme above first order avoids these oscillations, which is why modern codes use nonlinear <em>flux limiters</em>.</figcaption>
+  </figure>
+
+  <!-- 6 lab -->
+  <span class="section-num" id="s6">06</span>
+  <h2 style="margin-top:4px">Lab: break a scheme on purpose</h2>
+  <div class="lab">
+    <div class="lab-title">Lab · 1D advection of a square wave</div>
+    <div class="lab-sub">Solving \(u_t + c\,u_x = 0\) on 100 cells with periodic boundaries. The dashed line is the exact solution. Try FTCS at any C, then upwind at C = 1.0 and at C = 1.05.</div>
+    <canvas id="advCanvas" width="760" height="280"></canvas>
+    <div class="controls">
+      <label>Scheme
+        <select id="scheme">
+          <option value="upwind">First-order upwind</option>
+          <option value="lw">Lax–Wendroff (2nd order)</option>
+          <option value="lf">Lax–Friedrichs</option>
+          <option value="ftcs">FTCS (central)</option>
+        </select>
+      </label>
+      <label>Courant C <input type="range" id="cfl" min="0.1" max="1.3" step="0.05" value="0.5"><output id="cflO"></output></label>
+      <button class="primary" id="run">▶ Run</button>
+      <button id="rst">Reset</button>
+    </div>
+    <div class="readout" id="advOut">Press Run.</div>
+  </div>
+
+  <p>What to notice:</p>
+  <div class="cards">
+    <div class="card"><div class="tag">Upwind</div><h4>Stable, but smeared</h4><p>The square rounds into a hump. Lower C means more smearing. At C = 1 it's exact. Above 1 it blows up.</p></div>
+    <div class="card"><div class="tag">Lax–Wendroff</div><h4>Sharp, but wiggly</h4><p>It keeps the shape much better but overshoots at the corners. That's dispersion.</p></div>
+    <div class="card"><div class="tag">Lax–Friedrichs</div><h4>Very diffusive</h4><p>Stable for C ≤ 1, but it smears even more than upwind.</p></div>
+    <div class="card"><div class="tag">FTCS</div><h4>Always explodes</h4><p>Exactly what von Neumann analysis predicted. Lower C only delays it.</p></div>
+  </div>
+
+  <!-- 7 -->
+  <span class="section-num" id="s7">07</span>
+  <h2 style="margin-top:4px">Explicit vs. implicit, revisited</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th></th><th>Explicit</th><th>Implicit</th></tr></thead>
+      <tbody>
+        <tr><td><b>New value depends on</b></td><td>Only old (known) values</td><td>Other new (unknown) values</td></tr>
+        <tr><td><b>Cost per step</b></td><td>Cheap, a simple loop</td><td>Expensive, solve \(A\mathbf{u}=\mathbf{b}\)</td></tr>
+        <tr><td><b>Stability</b></td><td>Conditional (CFL, \(r\le\frac12\))</td><td>Often unconditional</td></tr>
+        <tr><td><b>Time step</b></td><td>Small, set by stability</td><td>Large, set by accuracy</td></tr>
+        <tr><td><b>Best for</b></td><td>Fast transients, shocks, wave propagation</td><td>Steady state, slow transients, diffusion-dominated or stiff problems</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="pitfall">
+    <div class="callout-label">Watch out</div>
+    <p>"Unconditionally stable" does not mean "unconditionally accurate." A huge implicit time step won't blow up, but it can completely miss a transient like vortex shedding. Stability tells you whether the answer is bounded, not whether it's correct.</p>
+  </div>
+
+  <!-- check -->
+  <section class="check" id="check">
+    <h2>Check yourself</h2>
+    <details><summary>State the Lax equivalence theorem in one sentence.</summary>
+      <div>For a well-posed linear initial-value problem, a consistent scheme converges if and only if it is stable.</div></details>
+    <details><summary>c = 2 m/s, Δx = 0.01 m. What's the largest stable Δt for explicit upwind?</summary>
+      <div>\(C = c\Delta t/\Delta x \le 1 \Rightarrow \Delta t \le 0.01/2 = 0.005\) s.</div></details>
+    <details><summary>Explicit heat equation: you halve Δx. What happens to the allowed Δt and total cost (1D)?</summary>
+      <div>\(\Delta t \le \Delta x^2/(2\alpha)\), so Δt drops by 4×. There are 2× the cells and 4× the steps, so the cost is <b>8×</b>. This is why diffusion problems are often solved implicitly.</div></details>
+    <details><summary>Why is FTCS unstable for advection but fine for diffusion (with small r)?</summary>
+      <div>For diffusion, the central stencil matches the physics: information spreads equally both ways. For advection, information comes from one direction only, and the symmetric stencil produces \(|G|^2 = 1 + C^2\sin^2\theta &gt; 1\) for every \(C\).</div></details>
+    <details><summary>Your upwind solution of a sharp front looks too smooth. What's happening, and how do you fix it?</summary>
+      <div>Numerical diffusion, \(\nu_{\text{num}} = \frac{c\Delta x}{2}(1-C)\). Fixes: refine the mesh (smaller Δx), run closer to C = 1, or switch to a higher-order scheme with a flux limiter (e.g. second-order upwind, MUSCL, TVD).</div></details>
+  </section>
+
+  <div class="takeaways">
+    <h2>Key takeaways</h2>
+    <ol>
+      <li><strong>Consistency + stability = convergence</strong> (Lax).</li>
+      <li><strong>CFL:</strong> information must not travel farther than one cell per step for simple explicit schemes, \(C \le 1\).</li>
+      <li><strong>Von Neumann:</strong> substitute a Fourier mode, find \(G\), and require \(|G| \le 1\) for every wavenumber.</li>
+      <li><strong>Upwind</strong> for convection, <strong>central</strong> for diffusion. FTCS on pure advection always fails.</li>
+      <li>Low-order schemes <strong>smear</strong> (diffusion), high-order schemes <strong>wiggle</strong> (dispersion), and limiters balance the two.</li>
+      <li>Explicit is cheap per step but limited in Δt. Implicit is expensive per step but allows large Δt.</li>
+    </ol>
+  </div>
+
+  <div class="lesson-nav">
+    <a href="lesson3.html"><small>← Previous</small>Lesson 3: Discretization</a>
+    <a class="next" href="lesson5.html"><small>Next →</small>Lesson 5: Solvers &amp; Workflow</a>
+  </div>
+</main>
+
+<footer>CFD Pre-Review · Lesson 4 · Stability, Consistency &amp; Convergence</footer>
+
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}]})"></script>
+<script>
+(function () {
+  const cv = document.getElementById('advCanvas'), ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height, N = 100;
+  const schemeSel = document.getElementById('scheme'), cflS = document.getElementById('cfl');
+  const out = document.getElementById('advOut');
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  let u, step, running = false, blown = false, timer = null;
+
+  const init = i => (i >= 15 && i < 35) ? 1 : 0;
+  function reset() {
+    u = Array.from({length: N}, (_, i) => init(i)); step = 0; blown = false; draw();
+    out.className = 'readout'; out.textContent = 'Press Run.';
+  }
+  function advance() {
+    const C = +cflS.value, s = schemeSel.value, v = new Array(N);
+    for (let i = 0; i < N; i++) {
+      const um = u[(i - 1 + N) % N], up = u[(i + 1) % N], ui = u[i];
+      if (s === 'upwind') v[i] = ui - C * (ui - um);
+      else if (s === 'ftcs') v[i] = ui - 0.5 * C * (up - um);
+      else if (s === 'lf') v[i] = 0.5 * (up + um) - 0.5 * C * (up - um);
+      else v[i] = ui - 0.5 * C * (up - um) + 0.5 * C * C * (up - 2 * ui + um);
+    }
+    u = v; step++;
+  }
+  function exact(i) {
+    const C = +cflS.value, shift = C * step;
+    let x = ((i - shift) % N + N) % N;   // continuous position
+    return (x >= 15 && x < 35) ? 1 : 0;
+  }
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    const pad = 30, X = i => pad + i / (N - 1) * (W - 2 * pad);
+    const lo = -0.6, hi = 1.6, Y = v => H - 20 - (Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo) * (H - 40);
+    ctx.strokeStyle = css('--line'); ctx.lineWidth = 1;
+    [0, 1].forEach(v => { ctx.beginPath(); ctx.moveTo(pad, Y(v)); ctx.lineTo(W - pad, Y(v)); ctx.stroke(); });
+    ctx.fillStyle = css('--ink-3'); ctx.font = '12px Inter, sans-serif';
+    ctx.fillText('0', 10, Y(0) + 4); ctx.fillText('1', 10, Y(1) + 4);
+    // exact
+    ctx.strokeStyle = css('--ink-3'); ctx.setLineDash([5, 4]); ctx.lineWidth = 1.5; ctx.beginPath();
+    for (let i = 0; i < N; i++) { const y = Y(exact(i)); i ? ctx.lineTo(X(i), y) : ctx.moveTo(X(i), y); }
+    ctx.stroke(); ctx.setLineDash([]);
+    // numerical
+    ctx.strokeStyle = blown ? css('--red') : css('--accent'); ctx.lineWidth = 2.5; ctx.beginPath();
+    for (let i = 0; i < N; i++) { const y = Y(u[i]); i ? ctx.lineTo(X(i), y) : ctx.moveTo(X(i), y); }
+    ctx.stroke();
+    ctx.fillStyle = css('--accent');
+    for (let i = 0; i < N; i++) { ctx.beginPath(); ctx.arc(X(i), Y(u[i]), 2, 0, 7); ctx.fill(); }
+    ctx.fillStyle = css('--ink-2'); ctx.fillText('step ' + step, W - 90, 20);
+  }
+  function tick() {
+    for (let k = 0; k < 2; k++) advance();
+    const mx = Math.max(...u.map(Math.abs));
+    const mn = Math.min(...u), mxv = Math.max(...u);
+    if (!isFinite(mx) || mx > 50) {
+      blown = true; stop();
+      out.className = 'readout bad';
+      out.innerHTML = '<b>💥 Blew up at step ' + step + '.</b> Max |u| exceeded 50. ' +
+        (schemeSel.value === 'ftcs' ? 'FTCS is unconditionally unstable for advection.' : 'C = ' + (+cflS.value).toFixed(2) + ' > 1 violates the CFL condition.');
+    } else {
+      const C = +cflS.value;
+      if (C > 1.0001 && schemeSel.value !== 'ftcs') { out.className = 'readout warn'; out.textContent = 'C > 1. Errors are growing, so watch the corners...'; }
+      else if (schemeSel.value === 'ftcs') { out.className = 'readout warn'; out.textContent = 'FTCS: oscillations are growing every step. Max |u| = ' + mx.toFixed(2); }
+      else { out.className = 'readout good'; out.textContent = 'Stable. Peak = ' + mxv.toFixed(3) + ', min = ' + mn.toFixed(3) + ' (exact: 1 and 0). ' + (mxv > 1.01 || mn < -0.01 ? 'Overshoots → dispersion.' : (mxv < 0.98 ? 'Peak lost → numerical diffusion.' : '')); }
+    }
+    draw();
+    if (step > 2000) stop();
+  }
+  function stop() { running = false; clearInterval(timer); document.getElementById('run').textContent = '▶ Run'; }
+  document.getElementById('run').onclick = function () {
+    if (running) { stop(); return; }
+    if (blown) reset();
+    running = true; this.textContent = '❚❚ Pause'; timer = setInterval(tick, 30);
+  };
+  document.getElementById('rst').onclick = () => { stop(); reset(); };
+  schemeSel.addEventListener('change', () => { stop(); reset(); });
+  cflS.addEventListener('input', () => { document.getElementById('cflO').textContent = (+cflS.value).toFixed(2); stop(); reset(); });
+  document.getElementById('cflO').textContent = (+cflS.value).toFixed(2);
+  reset();
+})();
+</script>
+</body>
+</html>

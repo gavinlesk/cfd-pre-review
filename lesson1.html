@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lesson 1 · Governing Equations</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Source+Serif+4:wght@400;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="index.html">CFD <span>Pre-Review</span></a>
+    <nav class="lesson-pills" aria-label="Lessons">
+      <a href="lesson1.html" class="active">1</a><a href="lesson2.html">2</a><a href="lesson3.html">3</a><a href="lesson4.html">4</a><a href="lesson5.html">5</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="eyebrow">Lesson 1 of 5</div>
+    <h1>The Governing Equations</h1>
+    <p class="lede">Before you can solve anything on a computer, you need to know what you're solving. Every CFD code is built on three conservation laws, and all three share a single mathematical form.</p>
+    <div class="meta"><span><b>≈ 75 min</b></span><span><b>Lab:</b> Reynolds number explorer</span></div>
+  </section>
+
+  <nav class="toc">
+    <div class="toc-title">In this lesson</div>
+    <ol>
+      <li><a href="#s1">Two ways to watch a fluid</a></li>
+      <li><a href="#s2">The control volume idea</a></li>
+      <li><a href="#s3">Conservation of mass</a></li>
+      <li><a href="#s4">Conservation of momentum (Navier–Stokes)</a></li>
+      <li><a href="#s5">The one equation to rule them all</a></li>
+      <li><a href="#s6">Dimensionless numbers</a></li>
+      <li><a href="#s7">The ladder of simplifications</a></li>
+      <li><a href="#check">Check yourself</a></li>
+    </ol>
+  </nav>
+
+  <div class="why">
+    <div class="callout-label">Why this matters for CFD</div>
+    <p>In CFD class you'll be handed equations and told to "discretize this." If you can't tell which term is convection and which is diffusion, you won't understand why each term needs a different numerical treatment, and that distinction drives half the course.</p>
+  </div>
+
+  <!-- ============ 1 ============ -->
+  <span class="section-num" id="s1">01</span>
+  <h2 style="margin-top:4px">Two ways to watch a fluid</h2>
+  <p>Picture a river. You could ride along on a leaf and record the temperature as you drift downstream. Or you could stand on a bridge and record the temperature at one fixed spot as water flows past underneath.</p>
+  <p>Both are valid ways to describe the same flow, and fluid mechanics has a name for each.</p>
+
+  <figure>
+    <svg viewBox="0 0 720 230" role="img" aria-labelledby="ll-t">
+      <title id="ll-t">Lagrangian view follows a particle; Eulerian view watches a fixed point</title>
+      <defs>
+        <marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10z" class="f-ink3"/></marker>
+        <marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10z" class="f-acc"/></marker>
+      </defs>
+      <!-- Lagrangian -->
+      <text x="175" y="22" text-anchor="middle" class="lbl-b" style="fill:var(--accent)">Lagrangian: follow the particle</text>
+      <g class="s-line" stroke-width="1.5" fill="none">
+        <path d="M20,80 C100,60 200,100 330,70"/><path d="M20,130 C100,110 200,150 330,120"/><path d="M20,180 C100,160 200,200 330,170"/>
+      </g>
+      <path d="M40,128 C110,112 190,148 300,122" class="s-acc" stroke-width="2.5" stroke-dasharray="6 5" fill="none" marker-end="url(#a2)"/>
+      <circle cx="40" cy="128" r="8" class="f-acc"/><text x="40" y="155" text-anchor="middle" class="lbl-sm">t₀</text>
+      <circle cx="170" cy="134" r="8" class="f-acc" opacity=".6"/><text x="170" y="160" text-anchor="middle" class="lbl-sm">t₁</text>
+      <circle cx="290" cy="124" r="8" class="f-acc" opacity=".35"/><text x="290" y="150" text-anchor="middle" class="lbl-sm">t₂</text>
+      <text x="175" y="215" text-anchor="middle" class="lbl">The observer moves with the fluid</text>
+
+      <line x1="360" y1="20" x2="360" y2="210" class="s-line" stroke-width="1"/>
+
+      <!-- Eulerian -->
+      <text x="545" y="22" text-anchor="middle" class="lbl-b" style="fill:var(--navy)">Eulerian: watch a fixed spot</text>
+      <g class="s-ink3" stroke-width="1.5" marker-end="url(#a1)">
+        <line x1="400" y1="70" x2="460" y2="70"/><line x1="480" y1="70" x2="540" y2="70"/><line x1="560" y1="70" x2="620" y2="70"/><line x1="640" y1="70" x2="700" y2="70"/>
+        <line x1="400" y1="125" x2="460" y2="125"/><line x1="560" y1="125" x2="620" y2="125"/><line x1="640" y1="125" x2="700" y2="125"/>
+        <line x1="400" y1="180" x2="460" y2="180"/><line x1="480" y1="180" x2="540" y2="180"/><line x1="560" y1="180" x2="620" y2="180"/><line x1="640" y1="180" x2="700" y2="180"/>
+      </g>
+      <rect x="505" y="100" width="50" height="50" rx="6" class="f-navy-soft s-navy" stroke-width="2"/>
+      <text x="530" y="130" text-anchor="middle" class="lbl-b" style="fill:var(--navy)">x</text>
+      <text x="545" y="215" text-anchor="middle" class="lbl">Fluid flows past a fixed point in space</text>
+    </svg>
+    <figcaption><b>Lagrangian</b> is natural for particles (like Newton's \(F=ma\) for a ball). <b>Eulerian</b> is what CFD uses, because a fixed grid of points <em>is</em> an Eulerian observer.</figcaption>
+  </figure>
+
+  <p>The two views are connected by the <strong>material derivative</strong>, which is the rate of change felt by a particle, written in terms of fixed-point (Eulerian) quantities:</p>
+  <div class="eq">$$\frac{D\phi}{Dt} \;=\; \underbrace{\frac{\partial \phi}{\partial t}}_{\text{local change}} \;+\; \underbrace{\mathbf{u}\cdot\nabla\phi}_{\text{convective change}}$$</div>
+
+  <div class="concept">
+    <div class="callout-label">Key concept · Material derivative</div>
+    <p>A particle's property can change for two reasons: the field changes in time at a fixed point (<span class="term t-navy">local</span>), or the particle moves to a place where the field has a different value (<span class="term t-orange">convective</span>). The \(\mathbf{u}\cdot\nabla\) term is the one that makes Navier–Stokes <strong>nonlinear</strong>, because velocity carries itself along.</p>
+  </div>
+
+  <div class="analogy">
+    <div class="callout-label">Analogy</div>
+    <p>Drive from cold Syracuse toward warm Florida in a car with no heater. You warm up partly because the season is changing (local, \(\partial T/\partial t\)) and partly because you're moving south into warmer air (convective, \(\mathbf{u}\cdot\nabla T\)).</p>
+  </div>
+
+  <!-- ============ 2 ============ -->
+  <span class="section-num" id="s2">02</span>
+  <h2 style="margin-top:4px">The control volume idea</h2>
+  <p>Every governing equation comes from a single bookkeeping statement applied to a fixed box in space called a <strong>control volume</strong>:</p>
+
+  <div class="eq">$$\left(\begin{array}{c}\text{rate of change}\\\text{inside the box}\end{array}\right) = \left(\begin{array}{c}\text{what flows in}\\\text{minus what flows out}\end{array}\right) + \left(\begin{array}{c}\text{what is created}\\\text{inside}\end{array}\right)$$</div>
+
+  <figure>
+    <svg viewBox="0 0 640 260" role="img" aria-labelledby="cv-t">
+      <title id="cv-t">A control volume with fluxes entering and leaving through its faces</title>
+      <defs><marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10z" class="f-teal"/></marker>
+      <marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10z" class="f-acc"/></marker></defs>
+      <rect x="220" y="60" width="200" height="140" rx="4" class="f-navy-soft s-navy" stroke-width="2.5" stroke-dasharray="8 5"/>
+      <text x="320" y="125" text-anchor="middle" class="lbl-b" style="fill:var(--navy)">Control volume</text>
+      <text x="320" y="146" text-anchor="middle" class="lbl-sm">fixed in space</text>
+      <g class="s-teal" stroke-width="3" marker-end="url(#a3)">
+        <line x1="100" y1="100" x2="212" y2="100"/><line x1="100" y1="160" x2="212" y2="160"/>
+      </g>
+      <text x="155" y="88" text-anchor="middle" class="lbl" style="fill:var(--teal)">flux in</text>
+      <g class="s-acc" stroke-width="3" marker-end="url(#a4)">
+        <line x1="428" y1="100" x2="540" y2="100"/><line x1="428" y1="160" x2="540" y2="160"/>
+      </g>
+      <text x="485" y="88" text-anchor="middle" class="lbl" style="fill:var(--accent)">flux out</text>
+      <g class="s-ink3" stroke-width="2" marker-end="url(#a1)">
+        <line x1="300" y1="30" x2="300" y2="55"/><line x1="340" y1="205" x2="340" y2="232"/>
+      </g>
+      <text x="320" y="252" text-anchor="middle" class="lbl-sm">(fluxes cross every face; only x shown for clarity)</text>
+      <text x="320" y="22" text-anchor="middle" class="lbl-sm">source/sink inside: gravity, pressure, reactions…</text>
+    </svg>
+    <figcaption><b>Keep this picture in mind.</b> The finite-volume method (Lesson 3) chops the whole domain into thousands of these little boxes and balances fluxes on each one.</figcaption>
+  </figure>
+
+  <p>The mathematical tool that turns "flux through the faces" into a derivative is the <strong>divergence theorem</strong>:</p>
+  <div class="eq">$$\oint_S \mathbf{F}\cdot\mathbf{n}\,dS \;=\; \int_V \nabla\cdot\mathbf{F}\,dV$$</div>
+  <p class="eq-note">Net outflow through the surface equals the integrated "spreading out" inside. This identity is why both differential and integral forms of the equations exist.</p>
+
+  <!-- ============ 3 ============ -->
+  <span class="section-num" id="s3">03</span>
+  <h2 style="margin-top:4px">Conservation of mass (continuity)</h2>
+  <p>Set the "stuff" in the box to be mass. Mass can't be created, so the source term is zero:</p>
+  <div class="eq">$$\frac{\partial \rho}{\partial t} + \nabla\cdot(\rho\mathbf{u}) = 0$$</div>
+  <p>For an <strong>incompressible</strong> flow (density constant, which holds for liquids and for gases below about Mach 0.3), this reduces to something surprisingly simple:</p>
+  <div class="eq">$$\nabla\cdot\mathbf{u} = \frac{\partial u}{\partial x}+\frac{\partial v}{\partial y}+\frac{\partial w}{\partial z} = 0$$</div>
+
+  <div class="pitfall">
+    <div class="callout-label">Watch out · This one causes real headaches</div>
+    <p>Incompressible continuity has <strong>no time derivative and no pressure</strong>. It is a <em>constraint</em> the velocity must satisfy, not an equation that evolves anything. So which equation gives you pressure? None of them directly. Pressure ends up acting as whatever value forces \(\nabla\cdot\mathbf{u}=0\). This "pressure–velocity coupling" problem comes back in Lesson 5.</p>
+  </div>
+
+  <!-- ============ 4 ============ -->
+  <span class="section-num" id="s4">04</span>
+  <h2 style="margin-top:4px">Conservation of momentum: Navier–Stokes</h2>
+  <p>Now let the "stuff" be momentum. Newton's second law says momentum changes because of forces, so this time there are sources: pressure, viscous stress and body forces. For an incompressible Newtonian fluid:</p>
+
+  <div class="eq">$$\rho\Big(\underbrace{\frac{\partial \mathbf{u}}{\partial t}}_{\text{unsteady}} + \underbrace{(\mathbf{u}\cdot\nabla)\mathbf{u}}_{\text{convection}}\Big) = \underbrace{-\nabla p}_{\text{pressure}} + \underbrace{\mu\nabla^2\mathbf{u}}_{\text{viscous diffusion}} + \underbrace{\rho\mathbf{g}}_{\text{body force}}$$</div>
+
+  <p>It's just \(m\mathbf{a} = \sum \mathbf{F}\) per unit volume. Read it term by term:</p>
+  <div class="cards">
+    <div class="card"><div class="tag">Left side</div><h4>Mass × acceleration</h4><p>The material derivative of velocity. The convective part \((\mathbf{u}\cdot\nabla)\mathbf{u}\) is <strong>nonlinear</strong>, and it's the source of turbulence.</p></div>
+    <div class="card"><div class="tag">Pressure</div><h4>\(-\nabla p\)</h4><p>Fluid is pushed from high pressure toward low pressure.</p></div>
+    <div class="card"><div class="tag">Viscous</div><h4>\(\mu\nabla^2\mathbf{u}\)</h4><p>Friction smooths out velocity differences. The Laplacian means <strong>diffusion</strong>.</p></div>
+    <div class="card"><div class="tag">Body</div><h4>\(\rho\mathbf{g}\)</h4><p>Gravity or other forces acting on the whole volume.</p></div>
+  </div>
+
+  <p>An <strong>energy equation</strong> (the first law of thermodynamics in the same form) completes the set for compressible or heated flows. Together, mass + momentum + energy plus an equation of state (like \(p=\rho R T\)) give a closed system.</p>
+
+  <div class="remember">
+    <div class="callout-label">Remember</div>
+    <p>In 3D incompressible flow you have <strong>4 unknowns</strong> \((u, v, w, p)\) and <strong>4 equations</strong> (3 momentum + continuity). Count unknowns and equations whenever you meet a new model.</p>
+  </div>
+
+  <!-- ============ 5 ============ -->
+  <span class="section-num" id="s5">05</span>
+  <h2 style="margin-top:4px">The one equation to rule them all</h2>
+  <p>Mass, momentum, energy, a pollutant concentration and turbulent kinetic energy all obey the same pattern. Write \(\phi\) for "the stuff per unit mass" and you get the <strong>general transport equation</strong>:</p>
+
+  <div class="eq">$$\underbrace{\frac{\partial(\rho\phi)}{\partial t}}_{\text{unsteady}} + \underbrace{\nabla\cdot(\rho\mathbf{u}\phi)}_{\text{convection}} = \underbrace{\nabla\cdot(\Gamma\nabla\phi)}_{\text{diffusion}} + \underbrace{S_\phi}_{\text{source}}$$</div>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Equation</th><th>\(\phi\)</th><th>\(\Gamma\) (diffusivity)</th><th>\(S_\phi\) (source)</th></tr></thead>
+      <tbody>
+        <tr><td>Continuity</td><td>1</td><td>0</td><td>0</td></tr>
+        <tr><td>x-momentum</td><td>\(u\)</td><td>\(\mu\)</td><td>\(-\partial p/\partial x + \dots\)</td></tr>
+        <tr><td>Energy (temperature)</td><td>\(T\)</td><td>\(k/c_p\)</td><td>heat sources</td></tr>
+        <tr><td>Species / dye</td><td>\(Y\)</td><td>\(\rho D\)</td><td>reactions</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="concept">
+    <div class="callout-label">Key concept · Convection vs. diffusion</div>
+    <p><span class="term t-orange">Convection</span> carries stuff along with the flow, in one direction, downstream. <span class="term t-teal">Diffusion</span> spreads stuff out in every direction equally. They are physically different, so they need <strong>different numerical methods</strong>. If you understand this one idea, much of Lessons 2–4 will follow from it.</p>
+  </div>
+
+  <div class="why">
+    <div class="callout-label">Why this matters</div>
+    <p>Many CFD codes contain a single routine that solves this generic equation. To solve x-momentum, y-momentum or temperature, they call the same routine with a different \(\phi\), \(\Gamma\) and \(S\). Learn to discretize this equation once and you've learned to discretize all of them.</p>
+  </div>
+
+  <!-- ============ 6 ============ -->
+  <span class="section-num" id="s6">06</span>
+  <h2 style="margin-top:4px">Dimensionless numbers: which terms matter?</h2>
+  <p>Not every term matters equally in every flow. Non-dimensionalizing Navier–Stokes (dividing everything by a reference velocity \(U\), length \(L\), and so on) leaves a single parameter in front of the viscous term:</p>
+  <div class="eq">$$\frac{\partial \mathbf{u}^*}{\partial t^*} + (\mathbf{u}^*\cdot\nabla^*)\mathbf{u}^* = -\nabla^* p^* + \frac{1}{\mathrm{Re}}\nabla^{*2}\mathbf{u}^*, \qquad \mathrm{Re}=\frac{\rho U L}{\mu}=\frac{UL}{\nu}$$</div>
+
+  <div class="cards">
+    <div class="card"><div class="tag">Reynolds</div><h4>\(\mathrm{Re} = UL/\nu\)</h4><p>Inertia ÷ viscosity. Large Re means convection dominates (thin boundary layers, turbulence).</p></div>
+    <div class="card"><div class="tag">Mach</div><h4>\(\mathrm{Ma} = U/a\)</h4><p>Flow speed ÷ sound speed. Below 0.3 you can usually treat the flow as incompressible. Above 1 you get shocks.</p></div>
+    <div class="card"><div class="tag">Péclet</div><h4>\(\mathrm{Pe} = UL/\Gamma\)</h4><p>Convection ÷ diffusion for any scalar. The <em>cell</em> Péclet number decides whether central differencing wiggles (Lesson 4).</p></div>
+  </div>
+
+  <div class="lab" id="relab">
+    <div class="lab-title">Lab · Reynolds number explorer</div>
+    <div class="lab-sub">Pipe flow. Change the fluid, speed and diameter, and watch the velocity profile and particle motion change regime.</div>
+    <canvas id="reCanvas" width="760" height="260" aria-label="Pipe flow particles visualization"></canvas>
+    <div class="controls">
+      <label>Fluid
+        <select id="fluid">
+          <option value="1.5e-5">Air (ν = 1.5×10⁻⁵)</option>
+          <option value="1.0e-6" selected>Water (ν = 1.0×10⁻⁶)</option>
+          <option value="1.0e-4">Light oil (ν = 1×10⁻⁴)</option>
+          <option value="1.0e-3">Honey-ish (ν = 1×10⁻³)</option>
+        </select>
+      </label>
+      <label>Speed U <input type="range" id="vel" min="-3" max="1" step="0.01" value="-1.3"><output id="velOut"></output></label>
+      <label>Diameter D <input type="range" id="dia" min="-3" max="0" step="0.01" value="-1.7"><output id="diaOut"></output></label>
+    </div>
+    <div class="readout" id="reOut"></div>
+  </div>
+  <p>Notice that the <strong>turbulent profile is much flatter</strong> than the laminar parabola. Turbulent eddies mix momentum across the pipe much more effectively than molecular viscosity can. That's why turbulence modeling (Lesson 5) amounts to modeling an "extra viscosity."</p>
+
+  <!-- ============ 7 ============ -->
+  <span class="section-num" id="s7">07</span>
+  <h2 style="margin-top:4px">The ladder of simplifications</h2>
+  <p>Full Navier–Stokes is expensive. Engineers drop terms when the physics allows it, and CFD courses often start at the bottom of this ladder and climb up.</p>
+
+  <figure>
+    <svg viewBox="0 0 680 300" role="img" aria-labelledby="ladder-t">
+      <title id="ladder-t">Ladder of fluid models from potential flow to full Navier-Stokes</title>
+      <g>
+        <rect x="20" y="20" width="420" height="50" rx="8" class="f-acc-soft s-acc" stroke-width="1.5"/>
+        <text x="36" y="51" class="lbl-b" style="fill:var(--accent)">Full Navier–Stokes</text>
+        <text x="460" y="42" class="lbl-sm">Everything included.</text><text x="460" y="58" class="lbl-sm">Turbulence, compressibility.</text>
+      </g>
+      <g>
+        <rect x="20" y="90" width="360" height="50" rx="8" class="f-navy-soft s-navy" stroke-width="1.5"/>
+        <text x="36" y="121" class="lbl-b" style="fill:var(--navy)">Incompressible N–S</text>
+        <text x="460" y="112" class="lbl-sm">ρ = const, ∇·u = 0</text><text x="460" y="128" class="lbl-sm">Low Mach number flows.</text>
+      </g>
+      <g>
+        <rect x="20" y="160" width="290" height="50" rx="8" class="f-teal-soft s-teal" stroke-width="1.5"/>
+        <text x="36" y="191" class="lbl-b" style="fill:var(--teal)">Euler equations</text>
+        <text x="460" y="182" class="lbl-sm">Drop viscosity (μ = 0).</text><text x="460" y="198" class="lbl-sm">Shocks, high-speed aero.</text>
+      </g>
+      <g>
+        <rect x="20" y="230" width="220" height="50" rx="8" class="f-purple-soft s-purple" stroke-width="1.5"/>
+        <text x="36" y="261" class="lbl-b" style="fill:var(--purple)">Potential flow</text>
+        <text x="460" y="252" class="lbl-sm">Inviscid + irrotational.</text><text x="460" y="268" class="lbl-sm">Just Laplace: ∇²φ = 0.</text>
+      </g>
+      <defs><marker id="a5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10z" class="f-ink3"/></marker></defs>
+      <line x1="430" y1="275" x2="430" y2="85" class="s-ink3" stroke-width="2" marker-end="url(#a5)"/>
+      <text x="420" y="180" text-anchor="end" class="lbl-sm" transform="rotate(-90 420 180)" style="fill:var(--ink-3)">more physics, more cost</text>
+    </svg>
+    <figcaption>Bar length roughly shows how much physics, and how much computing cost, each model carries. <b>Stokes flow</b> (very low Re, convection dropped) is another branch off the top.</figcaption>
+  </figure>
+
+  <!-- ============ check ============ -->
+  <section class="check" id="check">
+    <h2>Check yourself</h2>
+    <p>Answer each one out loud before clicking to reveal.</p>
+    <details><summary>Which term in Navier–Stokes is nonlinear, and why does that matter?</summary>
+      <div>The convective term \((\mathbf{u}\cdot\nabla)\mathbf{u}\), because velocity multiplies its own gradient. Nonlinearity means you can't superpose solutions, it produces turbulence, and in CFD it forces you to <em>iterate</em>: you guess \(\mathbf{u}\), solve, update, and repeat.</div></details>
+    <details><summary>Why does a CFD code use the Eulerian rather than the Lagrangian description?</summary>
+      <div>Because the grid is fixed in space. Each grid point or cell is a stationary observer recording what flows past, which is exactly the Eulerian view.</div></details>
+    <details><summary>In the general transport equation, which term would you drop for (a) heat conduction in a solid, (b) a dye carried by a very fast stream?</summary>
+      <div>(a) Drop convection, since a solid doesn't flow. That leaves unsteady + diffusion = the heat equation. (b) Diffusion is tiny compared with convection (high Péclet number), so the equation is close to pure advection.</div></details>
+    <details><summary>Incompressible flow: 4 unknowns, 4 equations, but there's no equation "for" pressure. How is pressure determined?</summary>
+      <div>Pressure takes whatever values make the velocity field divergence-free. Mathematically you can take the divergence of the momentum equation to get a <strong>pressure Poisson equation</strong>. Algorithms like SIMPLE (Lesson 5) are built around this idea.</div></details>
+    <details><summary>Water at 1 m/s in a 2 cm pipe. Laminar or turbulent?</summary>
+      <div>\(\mathrm{Re} = UD/\nu = (1)(0.02)/(10^{-6}) = 20{,}000\). That's well above ~4000, so it's turbulent. Most everyday flows are turbulent.</div></details>
+  </section>
+
+  <div class="takeaways">
+    <h2>Key takeaways</h2>
+    <ol>
+      <li>CFD uses the <strong>Eulerian</strong> view. The material derivative links it to particle physics.</li>
+      <li>Every governing equation is a <strong>control-volume balance</strong>: accumulation = net inflow + sources.</li>
+      <li>They all fit the <strong>general transport equation</strong>: unsteady + convection = diffusion + source.</li>
+      <li><strong>Convection</strong> (directional, nonlinear) and <strong>diffusion</strong> (spreading, smoothing) behave differently, so they need different numerics.</li>
+      <li>Incompressible continuity is a <strong>constraint</strong>, and pressure is the variable that enforces it.</li>
+      <li><strong>Re</strong> tells you which terms dominate, and so which simplifications are allowed.</li>
+    </ol>
+  </div>
+
+  <div class="lesson-nav">
+    <a href="index.html"><small>← Back</small>Course overview</a>
+    <a class="next" href="lesson2.html"><small>Next →</small>Lesson 2: PDEs &amp; Boundary Conditions</a>
+  </div>
+</main>
+
+<footer>CFD Pre-Review · Lesson 1 · The Governing Equations</footer>
+
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}]})"></script>
+<script>
+(function () {
+  const cv = document.getElementById('reCanvas');
+  const ctx = cv.getContext('2d');
+  const fluid = document.getElementById('fluid');
+  const vel = document.getElementById('vel');
+  const dia = document.getElementById('dia');
+  const W = cv.width, H = cv.height;
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  let Re = 0, regime = 'laminar';
+  const fmt = x => x >= 1 ? x.toPrecision(3) : x.toPrecision(2);
+
+  const N = 140;
+  const parts = Array.from({length: N}, () => ({ x: Math.random() * W, r: Math.random() * 2 - 1, j: 0 }));
+
+  function update() {
+    const nu = parseFloat(fluid.value);
+    const U = Math.pow(10, parseFloat(vel.value));
+    const D = Math.pow(10, parseFloat(dia.value));
+    document.getElementById('velOut').textContent = fmt(U) + ' m/s';
+    document.getElementById('diaOut').textContent = (D >= 0.1 ? fmt(D) + ' m' : fmt(D * 1000) + ' mm');
+    Re = U * D / nu;
+    const out = document.getElementById('reOut');
+    let msg;
+    if (Re < 2300) { regime = 'laminar'; out.className = 'readout good'; msg = 'Laminar. Smooth, layered flow with a parabolic velocity profile.'; }
+    else if (Re < 4000) { regime = 'transitional'; out.className = 'readout warn'; msg = 'Transitional. Laminar flow is breaking down and turbulent bursts come and go.'; }
+    else { regime = 'turbulent'; out.className = 'readout bad'; msg = 'Turbulent. Chaotic eddies, a flat profile and strong mixing. CFD needs a turbulence model here.'; }
+    out.innerHTML = '<b>Re = ' + Math.round(Re).toLocaleString() + '</b> · ' + msg;
+  }
+  [fluid, vel, dia].forEach(el => el.addEventListener('input', update));
+  update();
+
+  function profile(r) {
+    const lam = 1 - r * r;
+    const turb = Math.pow(Math.max(1 - Math.abs(r), 0), 1 / 7) * 0.82;
+    if (regime === 'laminar') return lam;
+    if (regime === 'turbulent') return turb;
+    const s = (Re - 2300) / 1700; return lam * (1 - s) + turb * s;
+  }
+
+  function draw() {
+    const top = 40, bot = H - 40, mid = (top + bot) / 2, half = (bot - top) / 2;
+    ctx.clearRect(0, 0, W, H);
+    // walls
+    ctx.fillStyle = css('--line');
+    ctx.fillRect(0, top - 10, W, 10); ctx.fillRect(0, bot, W, 10);
+    // profile
+    const px = 90;
+    ctx.strokeStyle = css('--ink-3'); ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(px, top); ctx.lineTo(px, bot); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle = css('--accent'); ctx.lineWidth = 3; ctx.beginPath();
+    for (let i = 0; i <= 60; i++) {
+      const r = -1 + 2 * i / 60; const x = px + profile(r) * 70; const y = mid + r * half;
+      i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+    }
+    ctx.stroke();
+    ctx.fillStyle = css('--ink-2'); ctx.font = '12px Inter, sans-serif';
+    ctx.fillText('velocity profile', px - 40, top - 16);
+
+    // particles
+    const turbAmp = regime === 'laminar' ? 0 : regime === 'transitional' ? 0.012 : 0.03;
+    ctx.fillStyle = css('--navy');
+    for (const p of parts) {
+      const u = profile(p.r);
+      p.x += 0.6 + u * 3.2;
+      if (turbAmp) { p.j += (Math.random() - 0.5) * turbAmp * 4; p.j *= 0.9; p.r += p.j * 0.3; }
+      if (p.r > 0.97) { p.r = 0.97; p.j = -Math.abs(p.j); }
+      if (p.r < -0.97) { p.r = -0.97; p.j = Math.abs(p.j); }
+      if (p.x > W) p.x = 170;
+      if (p.x < 170) p.x = 170 + Math.random() * (W - 170);
+      ctx.beginPath(); ctx.arc(p.x, mid + p.r * half, 2.6, 0, Math.PI * 2); ctx.fill();
+    }
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+</script>
+</body>
+</html>
